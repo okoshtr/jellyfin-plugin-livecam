@@ -1,0 +1,16 @@
+---
+name: "LiveCam"
+guid: "7b0c7a52-3a1f-4f0a-9d2e-5c6b1a9e4d31"
+version: "0.1.0.0"
+targetAbi: "12.4.0.0"
+framework: "net10.0"
+overview: "Stream your webcam from the browser as a Live TV channel"
+description: >
+  Pick camera and microphone on a page inside Jellyfin, go live, and your users watch in their normal
+  Jellyfin app under Live TV. No extra streaming server, no open ports.
+category: "LiveTV"
+owner: "okoshtr"
+artifacts:
+- "Jellyfin.Plugin.LiveCam.dll"
+changelog: >
+  First version.

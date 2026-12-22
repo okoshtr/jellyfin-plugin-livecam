@@ -1,0 +1,11 @@
+[
+  {
+    "guid": "7b0c7a52-3a1f-4f0a-9d2e-5c6b1a9e4d31",
+    "name": "LiveCam",
+    "description": "Pick camera and microphone on a page inside Jellyfin, go live, and your users watch in their normal Jellyfin app under Live TV.",
+    "overview": "Stream your webcam from the browser as a Live TV channel",
+    "owner": "okoshtr",
+    "category": "LiveTV",
+    "versions": []
+  }
+]
