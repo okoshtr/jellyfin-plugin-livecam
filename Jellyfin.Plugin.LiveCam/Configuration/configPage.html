@@ -1,0 +1,36 @@
+<div id="liveCamSettingsPage" data-role="page" class="page type-interior pluginConfigurationPage" data-controller="__plugin/LiveCamSettingsJs">
+    <div data-role="content">
+        <div class="content-primary">
+            <h1 data-t="heading"></h1>
+            <p><a is="emby-linkbutton" class="raised" href="#/configurationpage?name=LiveCam" data-t="openBroadcast"></a></p>
+            <form data-id="form">
+                <div class="inputContainer">
+                    <label class="inputLabel inputLabelUnfocused" for="lcChannelName" data-t="channelName"></label>
+                    <input is="emby-input" type="text" id="lcChannelName" data-id="channelName" maxlength="60" />
+                </div>
+                <div class="inputContainer">
+                    <label class="inputLabel inputLabelUnfocused" for="lcChannelImage" data-t="channelImage"></label>
+                    <input type="file" id="lcChannelImage" data-id="channelImage" accept="image/png,image/jpeg" />
+                    <div class="fieldDescription" data-id="imageState"></div>
+                    <button is="emby-button" type="button" class="raised" data-id="resetImage" data-t="resetImage"></button>
+                </div>
+                <div class="selectContainer">
+                    <select is="emby-select" data-id="maxHeight" data-t-label="maxQuality">
+                        <option value="480">480p</option>
+                        <option value="720">720p</option>
+                        <option value="1080">1080p</option>
+                    </select>
+                </div>
+                <div class="inputContainer">
+                    <label class="inputLabel inputLabelUnfocused" for="lcTimeout" data-t="timeout"></label>
+                    <input is="emby-input" type="number" id="lcTimeout" data-id="timeout" min="15" max="300" />
+                </div>
+                <h2 data-t="broadcasters"></h2>
+                <div class="fieldDescription" data-t="broadcastersHint"></div>
+                <div data-id="users"></div>
+                <div class="fieldDescription" data-t="viewersHint"></div>
+                <button is="emby-button" type="submit" class="raised button-submit block"><span data-t="save"></span></button>
+            </form>
+        </div>
+    </div>
+</div>

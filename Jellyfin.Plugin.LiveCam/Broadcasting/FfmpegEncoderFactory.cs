@@ -1,0 +1,132 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+using MediaBrowser.Controller.MediaEncoding;
+using Microsoft.Extensions.Logging;
+
+namespace Jellyfin.Plugin.LiveCam.Broadcasting;
+
+/// <summary>
+/// Runs the ffmpeg shipped with Jellyfin.
+/// </summary>
+public class FfmpegEncoderFactory : IEncoderFactory
+{
+    private readonly IMediaEncoder _mediaEncoder;
+    private readonly ILogger<FfmpegEncoderFactory> _logger;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="FfmpegEncoderFactory"/> class.
+    /// </summary>
+    /// <param name="mediaEncoder">The media encoder, used for the ffmpeg path.</param>
+    /// <param name="logger">The logger.</param>
+    public FfmpegEncoderFactory(IMediaEncoder mediaEncoder, ILogger<FfmpegEncoderFactory> logger)
+    {
+        _mediaEncoder = mediaEncoder;
+        _logger = logger;
+    }
+
+    /// <inheritdoc />
+    public IEncoder Start(EncoderSettings settings, TsRingBuffer output)
+    {
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = _mediaEncoder.EncoderPath,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+        foreach (var argument in FfmpegArguments.Build(settings))
+        {
+            startInfo.ArgumentList.Add(argument);
+        }
+
+        var process = Process.Start(startInfo) ?? throw new InvalidOperationException("ffmpeg could not be started.");
+        _logger.LogInformation("Started ffmpeg (process {ProcessId}) for a LiveCam broadcast", process.Id);
+        return new FfmpegEncoder(process, output, _logger);
+    }
+
+    private sealed class FfmpegEncoder : IEncoder
+    {
+        private readonly Process _process;
+        private readonly ILogger _logger;
+        private readonly Task _outputPump;
+        private readonly Task _errorPump;
+        private volatile bool _disposed;
+
+        public FfmpegEncoder(Process process, TsRingBuffer output, ILogger logger)
+        {
+            _process = process;
+            _logger = logger;
+            _outputPump = Task.Run(() => PumpOutputAsync(output));
+            _errorPump = Task.Run(PumpErrorAsync);
+        }
+
+        public bool HasExited => _disposed || _process.HasExited;
+
+        public async Task WriteAsync(ReadOnlyMemory<byte> data, CancellationToken cancellationToken)
+        {
+            var input = _process.StandardInput.BaseStream;
+            await input.WriteAsync(data, cancellationToken).ConfigureAwait(false);
+            await input.FlushAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            // A live broadcast has nothing worth finishing, so the process is simply killed.
+            try
+            {
+                _process.Kill(true);
+            }
+            catch (InvalidOperationException)
+            {
+                // Already gone.
+            }
+
+            await _process.WaitForExitAsync().ConfigureAwait(false);
+            await Task.WhenAll(_outputPump, _errorPump).ConfigureAwait(false);
+            _logger.LogInformation("ffmpeg (process {ProcessId}) stopped", _process.Id);
+            _disposed = true;
+            _process.Dispose();
+        }
+
+        private async Task PumpOutputAsync(TsRingBuffer output)
+        {
+            var buffer = new byte[64 * 1024];
+            try
+            {
+                var stream = _process.StandardOutput.BaseStream;
+                int read;
+                while ((read = await stream.ReadAsync(buffer).ConfigureAwait(false)) > 0)
+                {
+                    output.Write(buffer.AsSpan(0, read));
+                }
+            }
+            catch (IOException ex)
+            {
+                _logger.LogDebug(ex, "ffmpeg output closed");
+            }
+            finally
+            {
+                output.Complete();
+            }
+        }
+
+        private async Task PumpErrorAsync()
+        {
+            // Limit the log volume in case ffmpeg complains about every frame.
+            var lines = 0;
+            string? line;
+            while ((line = await _process.StandardError.ReadLineAsync().ConfigureAwait(false)) is not null)
+            {
+                if (++lines <= 50)
+                {
+                    _logger.LogWarning("ffmpeg: {Line}", line);
+                }
+            }
+        }
+    }
+}

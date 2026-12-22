@@ -1,0 +1,37 @@
+using System;
+using MediaBrowser.Model.Plugins;
+
+namespace Jellyfin.Plugin.LiveCam.Configuration;
+
+/// <summary>
+/// Plugin settings, editable by administrators.
+/// </summary>
+public class PluginConfiguration : BasePluginConfiguration
+{
+    /// <summary>
+    /// Gets or sets the name of the Live TV channel.
+    /// </summary>
+    public string ChannelName { get; set; } = "LiveCam";
+
+    /// <summary>
+    /// Gets or sets the channel image as base64 encoded PNG or JPEG. Empty means the built-in image.
+    /// </summary>
+    public string ChannelImage { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Gets or sets the highest quality preset a broadcaster may use (480, 720 or 1080).
+    /// </summary>
+    public int MaxHeight { get; set; } = 1080;
+
+    /// <summary>
+    /// Gets or sets the ids of non-administrators who may broadcast. Administrators always may.
+    /// </summary>
+#pragma warning disable CA1819 // The XML serializer needs a settable array.
+    public Guid[] BroadcasterUserIds { get; set; } = [];
+#pragma warning restore CA1819
+
+    /// <summary>
+    /// Gets or sets after how many seconds without data a broadcast is ended.
+    /// </summary>
+    public int IdleTimeoutSeconds { get; set; } = 30;
+}

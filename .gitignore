@@ -1,0 +1,8 @@
+bin/
+obj/
+dist/
+artifacts/
+node_modules/
+e2e/.work/
+*.user
+.vs/

@@ -1,0 +1,589 @@
+// LiveCam broadcast page. The module is loaded once per browser tab, so the broadcaster state
+// below survives navigating around in Jellyfin: a running broadcast is not interrupted.
+
+const STRINGS = {
+    en: {
+        cameraOff: 'The camera is off. Nothing is recorded or sent.',
+        enableCamera: 'Turn camera on',
+        goLive: 'Go live',
+        stop: 'End broadcast',
+        title: 'Stream title',
+        camera: 'Camera',
+        microphone: 'Microphone',
+        noMicrophone: 'No microphone (silent)',
+        quality: 'Quality',
+        upload: 'Needs about {0} Mbit/s upload.',
+        noise: 'Noise suppression',
+        echo: 'Echo cancellation and automatic gain',
+        filterHint: 'Leave both off for music or audio that is already processed by OBS.',
+        privacy: 'Everyone on this server with Live TV access can watch your broadcast. Nothing is stored.',
+        obsHint: 'The OBS virtual camera carries no sound. Select a microphone or a virtual audio cable (for example VB-CABLE) as microphone.',
+        silentHint: 'No sound is arriving from the selected microphone.',
+        otherBroadcast: 'A broadcast is already running. Only one is possible at a time.',
+        stopOther: 'End that broadcast',
+        connecting: 'Connecting…',
+        connected: 'Connected',
+        reconnecting: 'Connection lost, retrying…',
+        preparing: 'Preparing the channel…',
+        onAir: 'On air',
+        duration: 'Duration: {0}',
+        viewers: 'Viewers: {0}',
+        liveBadge: 'LIVE – back to LiveCam',
+        insecureTitle: 'The camera is not available over this address.',
+        insecureText: 'Browsers allow camera access only over HTTPS or on localhost. Open Jellyfin through an https:// address (for example via a reverse proxy), or open it on the server itself as http://localhost:8096.',
+        unsupported: 'This browser cannot record video. Use a current Chrome, Edge, Firefox or Safari.',
+        forbidden: 'You are not allowed to broadcast.',
+        errDenied: 'Access to camera or microphone was denied. Allow it in the browser’s site settings and try again.',
+        errNotFound: 'No camera was found.',
+        errInUse: 'The camera could not be opened. Is another program using it?',
+        errDevice: 'The camera could not be opened: {0}',
+        errBusy: 'Someone else is already broadcasting.',
+        errStart: 'The broadcast could not be started.',
+        errEnded: 'The server ended the broadcast (connection lost for too long or server restarted). You can go live again.',
+        errBacklog: 'The connection is too slow or was down for too long. Try a lower quality.',
+        errCamera: 'The camera stopped delivering video. The broadcast was ended.',
+        errRecorder: 'Recording failed. The broadcast was ended.'
+    },
+    de: {
+        cameraOff: 'Die Kamera ist aus. Es wird nichts aufgenommen oder gesendet.',
+        enableCamera: 'Kamera einschalten',
+        goLive: 'Live gehen',
+        stop: 'Beenden',
+        title: 'Titel des Streams',
+        camera: 'Kamera',
+        microphone: 'Mikrofon',
+        noMicrophone: 'Kein Mikrofon (stumm)',
+        quality: 'Qualität',
+        upload: 'Braucht etwa {0} Mbit/s Upload.',
+        noise: 'Rauschunterdrückung',
+        echo: 'Echounterdrückung und automatische Lautstärke',
+        filterHint: 'Für Musik oder bereits in OBS bearbeiteten Ton beides ausgeschaltet lassen.',
+        privacy: 'Alle Nutzer dieses Servers mit Live-TV-Zugriff können deiner Sendung zusehen. Es wird nichts gespeichert.',
+        obsHint: 'Die virtuelle Kamera von OBS überträgt keinen Ton. Wähle als Mikrofon ein Mikrofon oder ein virtuelles Audiokabel (z. B. VB-CABLE).',
+        silentHint: 'Vom gewählten Mikrofon kommt kein Ton an.',
+        otherBroadcast: 'Es läuft bereits eine Sendung. Gleichzeitig ist nur eine möglich.',
+        stopOther: 'Diese Sendung beenden',
+        connecting: 'Verbinde…',
+        connected: 'Verbunden',
+        reconnecting: 'Verbindung unterbrochen, neuer Versuch…',
+        preparing: 'Kanal wird vorbereitet…',
+        onAir: 'Auf Sendung',
+        duration: 'Dauer: {0}',
+        viewers: 'Zuschauer: {0}',
+        liveBadge: 'LIVE – zurück zu LiveCam',
+        insecureTitle: 'Über diese Adresse ist die Kamera nicht verfügbar.',
+        insecureText: 'Browser geben die Kamera nur über HTTPS oder auf localhost frei. Öffne Jellyfin über eine https://-Adresse (z. B. über einen Reverse Proxy) oder direkt auf dem Server unter http://localhost:8096.',
+        unsupported: 'Dieser Browser kann kein Video aufnehmen. Nimm ein aktuelles Chrome, Edge, Firefox oder Safari.',
+        forbidden: 'Du darfst nicht senden.',
+        errDenied: 'Der Zugriff auf Kamera oder Mikrofon wurde verweigert. Erlaube ihn in den Website-Einstellungen des Browsers und versuche es erneut.',
+        errNotFound: 'Es wurde keine Kamera gefunden.',
+        errInUse: 'Die Kamera ließ sich nicht öffnen. Benutzt sie gerade ein anderes Programm?',
+        errDevice: 'Die Kamera ließ sich nicht öffnen: {0}',
+        errBusy: 'Es sendet bereits jemand anderes.',
+        errStart: 'Die Sendung konnte nicht gestartet werden.',
+        errEnded: 'Der Server hat die Sendung beendet (Verbindung zu lange unterbrochen oder Server neu gestartet). Du kannst erneut live gehen.',
+        errBacklog: 'Die Verbindung ist zu langsam oder war zu lange weg. Versuche eine niedrigere Qualität.',
+        errCamera: 'Die Kamera liefert kein Bild mehr. Die Sendung wurde beendet.',
+        errRecorder: 'Die Aufnahme ist fehlgeschlagen. Die Sendung wurde beendet.'
+    }
+};
+
+const QUALITIES = {
+    480: { label: '480p', width: 854, height: 480, video: 1500000 },
+    720: { label: '720p', width: 1280, height: 720, video: 3000000 },
+    1080: { label: '1080p', width: 1920, height: 1080, video: 6000000 }
+};
+const AUDIO_BITRATE = 128000;
+const MIME_TYPES = [
+    'video/webm;codecs=vp8,opus',
+    'video/webm;codecs=h264,opus',
+    'video/webm;codecs=vp9,opus',
+    'video/webm',
+    'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+    'video/mp4'
+];
+const CHUNK_BYTES = 512 * 1024; // stays below common reverse proxy body limits
+const MAX_BACKLOG_MS = 45000;
+const STORE_KEY = 'livecam-settings';
+
+function t(key, value) {
+    const lang = (document.documentElement.lang || navigator.language || 'en').toLowerCase().startsWith('de') ? 'de' : 'en';
+    return STRINGS[lang][key].replace('{0}', value);
+}
+
+function loadSettings() {
+    try {
+        return JSON.parse(localStorage.getItem(STORE_KEY)) || {};
+    } catch {
+        return {};
+    }
+}
+
+function api(path, options = {}) {
+    const headers = { Authorization: `MediaBrowser Token="${ApiClient.accessToken()}"`, ...options.headers };
+    return fetch(ApiClient.getUrl(path), { ...options, headers });
+}
+
+const state = {
+    phase: 'off', // off | preview | starting | live
+    stream: null,
+    recorder: null,
+    broadcastId: null,
+    queue: [],
+    sequence: 0,
+    sending: false,
+    retryAt: 0,
+    startedAt: 0,
+    connection: 'connecting',
+    viewers: 0,
+    onAir: false,
+    remote: null, // last status answer
+    message: '',
+    audioContext: null,
+    analyser: null,
+    lastSoundAt: 0,
+    view: null,
+    timer: 0,
+    ticks: 0,
+    badge: null
+};
+
+const $ = id => state.view?.querySelector(`[data-id="${id}"]`);
+
+function setMessage(text) {
+    state.message = text;
+    render();
+}
+
+function render() {
+    renderBadge();
+    if (!state.view) return;
+
+    const live = state.phase === 'live' || state.phase === 'starting';
+    const otherRunning = !live && state.remote?.live;
+    $('message').textContent = state.message;
+    $('message').hidden = !state.message;
+    $('placeholder').hidden = !!state.stream;
+    $('badge').hidden = state.phase !== 'live';
+    $('enable').hidden = state.phase !== 'off';
+    $('go').hidden = !(state.phase === 'preview' || state.phase === 'starting');
+    $('go').disabled = state.phase === 'starting' || otherRunning;
+    $('stop').hidden = state.phase !== 'live';
+    $('other').hidden = !otherRunning;
+    $('stopOther').hidden = !state.remote?.canStop;
+    $('status').hidden = state.phase !== 'live';
+    $('meterBox').hidden = !state.stream?.getAudioTracks().length;
+    for (const id of ['camera', 'microphone', 'quality', 'noise', 'echo', 'title']) {
+        $(id).disabled = live;
+    }
+
+    const video = state.stream?.getVideoTracks()[0];
+    $('obsHint').hidden = !(video && /obs/i.test(video.label));
+    const audio = state.stream?.getAudioTracks()[0];
+    $('silentHint').hidden = !(audio && performance.now() - state.lastSoundAt > 5000);
+
+    if (state.phase === 'live') {
+        const seconds = Math.floor((Date.now() - state.startedAt) / 1000);
+        const clock = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+            .map(n => String(n).padStart(2, '0')).join(':');
+        const connection = state.connection === 'connected' ? (state.onAir ? 'onAir' : 'preparing') : state.connection;
+        $('connection').textContent = t(connection);
+        $('duration').textContent = t('duration', clock);
+        $('viewers').textContent = t('viewers', state.viewers);
+    }
+}
+
+// A visible reminder on every Jellyfin page while the camera is live.
+function renderBadge() {
+    const wanted = state.phase === 'live' && !state.view;
+    if (wanted && !state.badge) {
+        const badge = document.createElement('a');
+        badge.href = '#/configurationpage?name=LiveCam';
+        badge.textContent = '● ' + t('liveBadge');
+        badge.style.cssText = 'position:fixed;left:1em;bottom:1em;z-index:10000;background:#c62828;color:#fff;'
+            + 'padding:.5em 1em;border-radius:2em;font-weight:bold;text-decoration:none';
+        document.body.appendChild(badge);
+        state.badge = badge;
+    } else if (!wanted && state.badge) {
+        state.badge.remove();
+        state.badge = null;
+    }
+}
+
+function fillSelect(select, options, selected) {
+    select.replaceChildren(...options.map(([value, label]) => new Option(label, value)));
+    if (options.some(([value]) => value === selected)) {
+        select.value = selected;
+    }
+}
+
+async function refreshDevices() {
+    if (!state.view) return;
+    const saved = loadSettings();
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    const list = (kind, fallback) => devices.filter(d => d.kind === kind && d.deviceId)
+        .map((d, i) => [d.deviceId, d.label || `${fallback} ${i + 1}`]);
+    fillSelect($('camera'), list('videoinput', t('camera')), saved.camera);
+    fillSelect($('microphone'), [...list('audioinput', t('microphone')), ['none', t('noMicrophone')]], saved.microphone);
+}
+
+function renderUpload() {
+    const quality = QUALITIES[$('quality').value];
+    $('upload').textContent = t('upload', Math.ceil((quality.video + AUDIO_BITRATE) / 1e5 * 1.1) / 10);
+}
+
+function saveSettings() {
+    const saved = loadSettings();
+    const pick = id => $(id).value || saved[id];
+    localStorage.setItem(STORE_KEY, JSON.stringify({
+        camera: pick('camera'),
+        microphone: pick('microphone'),
+        quality: $('quality').value,
+        title: $('title').value,
+        noise: $('noise').checked,
+        echo: $('echo').checked
+    }));
+}
+
+function releaseMedia() {
+    state.stream?.getTracks().forEach(track => track.stop());
+    state.stream = null;
+    state.audioContext?.close().catch(() => {});
+    state.audioContext = null;
+    state.analyser = null;
+    if (state.view) {
+        $('preview').srcObject = null;
+    }
+    state.phase = 'off';
+}
+
+async function openMedia() {
+    const settings = loadSettings();
+    const quality = QUALITIES[$('quality').value];
+    const video = {
+        width: { ideal: quality.width },
+        height: { ideal: quality.height },
+        frameRate: { ideal: 30 },
+        ...(settings.camera && { deviceId: { ideal: settings.camera } })
+    };
+    const audio = settings.microphone === 'none' ? false : {
+        noiseSuppression: $('noise').checked,
+        echoCancellation: $('echo').checked,
+        autoGainControl: $('echo').checked,
+        ...(settings.microphone && { deviceId: { ideal: settings.microphone } })
+    };
+
+    releaseMedia();
+    let stream;
+    try {
+        stream = await navigator.mediaDevices.getUserMedia({ video, audio });
+    } catch (error) {
+        if (!audio) throw error;
+        // No usable microphone: continue without sound rather than not at all.
+        stream = await navigator.mediaDevices.getUserMedia({ video, audio: false });
+    }
+
+    // The user may have left the page while the browser was asking for permission.
+    if (!state.view) {
+        stream.getTracks().forEach(track => track.stop());
+        return;
+    }
+
+    state.stream = stream;
+    state.phase = 'preview';
+    $('preview').srcObject = stream;
+    stream.getVideoTracks()[0].addEventListener('ended', () => {
+        if (state.phase === 'live') {
+            end(t('errCamera'));
+        } else {
+            releaseMedia();
+            render();
+        }
+    });
+    startMeter(stream);
+    await refreshDevices();
+    if (!stream.getAudioTracks().length) {
+        $('microphone').value = 'none';
+    }
+}
+
+async function enableCamera() {
+    setMessage('');
+    try {
+        await openMedia();
+    } catch (error) {
+        const key = { NotAllowedError: 'errDenied', NotFoundError: 'errNotFound', NotReadableError: 'errInUse' }[error.name];
+        setMessage(key ? t(key) : t('errDevice', error.name));
+    }
+    render();
+}
+
+function startMeter(stream) {
+    if (!stream.getAudioTracks().length) return;
+    state.audioContext = new AudioContext();
+    state.analyser = state.audioContext.createAnalyser();
+    state.analyser.fftSize = 1024;
+    state.audioContext.createMediaStreamSource(stream).connect(state.analyser);
+    state.lastSoundAt = performance.now();
+
+    const samples = new Float32Array(state.analyser.fftSize);
+    const analyser = state.analyser;
+    const draw = () => {
+        if (state.analyser !== analyser) return;
+        analyser.getFloatTimeDomainData(samples);
+        const peak = samples.reduce((max, s) => Math.max(max, Math.abs(s)), 0);
+        if (peak > 0.002) state.lastSoundAt = performance.now();
+        if (state.view) {
+            const decibel = 20 * Math.log10(peak || 1e-6);
+            $('meter').style.width = `${Math.max(0, Math.min(100, (decibel + 60) / 60 * 100))}%`;
+        }
+        setTimeout(draw, 100);
+    };
+    draw();
+}
+
+async function goLive() {
+    if (state.phase !== 'preview') return;
+    setMessage('');
+    saveSettings();
+    state.phase = 'starting';
+    render();
+
+    const video = state.stream.getVideoTracks()[0].getSettings();
+    const quality = QUALITIES[$('quality').value];
+    const mimeType = MIME_TYPES.find(type => MediaRecorder.isTypeSupported(type)) || '';
+    try {
+        const recorder = new MediaRecorder(state.stream, {
+            mimeType,
+            videoBitsPerSecond: quality.video,
+            audioBitsPerSecond: AUDIO_BITRATE,
+            videoKeyFrameIntervalDuration: 2000
+        });
+        const response = await api('LiveCam/Broadcasts', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                Title: $('title').value,
+                Quality: Number($('quality').value),
+                MimeType: recorder.mimeType || mimeType,
+                HasAudio: state.stream.getAudioTracks().length > 0,
+                Width: video.width || quality.width,
+                Height: video.height || quality.height
+            })
+        });
+        if (!response.ok) {
+            throw new Error(response.status === 409 ? 'errBusy' : response.status === 403 ? 'forbidden' : 'errStart');
+        }
+
+        const { Id } = await response.json();
+        Object.assign(state, {
+            broadcastId: Id, recorder, queue: [], sequence: 0, retryAt: 0, phase: 'live',
+            startedAt: Date.now(), connection: 'connecting', viewers: 0, onAir: false
+        });
+        recorder.ondataavailable = event => {
+            if (state.recorder !== recorder) return;
+            for (let at = 0; at < event.data.size; at += CHUNK_BYTES) {
+                state.queue.push({ data: event.data.slice(at, at + CHUNK_BYTES), at: performance.now() });
+            }
+            pump();
+        };
+        recorder.onerror = () => end(t('errRecorder'));
+        recorder.start(500);
+    } catch (error) {
+        state.phase = 'preview';
+        state.message = t(STRINGS.en[error.message] ? error.message : 'errStart');
+    }
+    render();
+}
+
+// Sends the queued chunks in order. It is driven by the recorder, not by timers, because
+// browsers throttle timers in background tabs.
+async function pump() {
+    if (state.sending || state.phase !== 'live') return;
+    if (state.queue.length && performance.now() - state.queue[0].at > MAX_BACKLOG_MS) {
+        end(t('errBacklog'));
+        return;
+    }
+    if (performance.now() < state.retryAt) return;
+
+    state.sending = true;
+    const id = state.broadcastId;
+    try {
+        while (state.queue.length && state.broadcastId === id) {
+            const response = await api(`LiveCam/Broadcasts/${id}/Chunks/${state.sequence}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/octet-stream' },
+                body: state.queue[0].data,
+                signal: AbortSignal.timeout(10000)
+            });
+            if (state.broadcastId !== id) break;
+            if (response.status === 204) {
+                state.queue.shift();
+                state.sequence++;
+                state.connection = 'connected';
+            } else if ([401, 403, 404, 409].includes(response.status)) {
+                end(t('errEnded'));
+            } else {
+                throw new Error(`HTTP ${response.status}`);
+            }
+        }
+    } catch {
+        if (state.broadcastId === id) {
+            state.connection = 'reconnecting';
+            state.retryAt = performance.now() + 1000;
+        }
+    } finally {
+        state.sending = false;
+    }
+    render();
+}
+
+// Ends the broadcast and releases camera and microphone.
+async function end(message = '') {
+    const id = state.broadcastId;
+    const recorder = state.recorder;
+    state.broadcastId = null;
+    state.recorder = null;
+    state.queue = [];
+    if (recorder && recorder.state !== 'inactive') {
+        recorder.stop();
+    }
+    releaseMedia();
+    state.message = message;
+    render();
+    if (id) {
+        try {
+            await api(`LiveCam/Broadcasts/${id}`, { method: 'DELETE', signal: AbortSignal.timeout(20000) });
+        } catch {
+            // Unreachable server: its timeout ends the broadcast.
+        }
+        await pollStatus();
+    }
+}
+
+async function pollStatus() {
+    try {
+        const response = await api('LiveCam/Status', { signal: AbortSignal.timeout(8000) });
+        if (response.status === 403) {
+            if (state.view) {
+                $('blocked').textContent = t('forbidden');
+                $('blocked').hidden = false;
+                $('app').hidden = true;
+            }
+            return;
+        }
+        if (!response.ok) return;
+        const status = await response.json();
+        state.remote = {
+            live: status.Live && status.BroadcastId !== state.broadcastId,
+            canStop: status.CanStop,
+            id: status.BroadcastId,
+            maxQuality: status.MaxQuality
+        };
+        state.viewers = status.Viewers;
+        state.onAir = status.OnAir;
+        renderQualities();
+    } catch {
+        // Temporary; the next poll tries again.
+    }
+    render();
+}
+
+function renderQualities() {
+    if (!state.view || state.phase === 'live') return;
+    const max = state.remote?.maxQuality || 1080;
+    const select = $('quality');
+    const current = select.value || loadSettings().quality || '720';
+    const options = Object.entries(QUALITIES).filter(([height]) => Number(height) <= max).map(([h, q]) => [h, q.label]);
+    if (select.options.length !== options.length) {
+        fillSelect(select, options, current);
+        if (!options.some(([value]) => value === current)) {
+            select.value = options[options.length - 1][0];
+        }
+    }
+    renderUpload();
+}
+
+function tick() {
+    render();
+    if (++state.ticks % 5 === 0 && (state.view || state.phase === 'live')) {
+        pollStatus();
+    }
+    if (!state.view && state.phase !== 'live') {
+        clearInterval(state.timer);
+        state.timer = 0;
+    }
+}
+
+window.addEventListener('beforeunload', event => {
+    if (state.phase === 'live') {
+        event.preventDefault();
+        event.returnValue = '';
+    }
+});
+window.addEventListener('pagehide', () => {
+    if (state.broadcastId) {
+        api(`LiveCam/Broadcasts/${state.broadcastId}`, { method: 'DELETE', keepalive: true });
+    }
+});
+
+export default function (view) {
+    view.addEventListener('viewshow', async () => {
+        state.view = view;
+        view.querySelectorAll('[data-t]').forEach(el => { el.textContent = t(el.dataset.t); });
+        view.querySelectorAll('[data-t-label]').forEach(el => {
+            if (el.setLabel) el.setLabel(t(el.dataset.tLabel));
+        });
+        const insecure = !window.isSecureContext || !navigator.mediaDevices;
+        const unsupported = !insecure && !window.MediaRecorder;
+        if (insecure || unsupported) {
+            $('blocked').textContent = insecure ? `${t('insecureTitle')} ${t('insecureText')}` : t('unsupported');
+            $('blocked').hidden = false;
+            $('app').hidden = true;
+            return;
+        }
+
+        const saved = loadSettings();
+        $('title').value = saved.title || '';
+        $('noise').checked = !!saved.noise;
+        $('echo').checked = !!saved.echo;
+        renderQualities();
+        if (state.stream) {
+            $('preview').srcObject = state.stream;
+        }
+        await refreshDevices();
+        if (!state.timer) {
+            state.timer = setInterval(tick, 1000);
+        }
+        await pollStatus();
+    });
+
+    view.addEventListener('viewhide', () => {
+        state.view = null;
+        // Without a broadcast there is no reason to keep the camera open.
+        if (state.phase !== 'live' && state.phase !== 'starting') {
+            releaseMedia();
+            state.message = '';
+        }
+        renderBadge();
+    });
+
+    const on = (id, type, handler) => view.querySelector(`[data-id="${id}"]`).addEventListener(type, handler);
+    on('enable', 'click', enableCamera);
+    on('go', 'click', goLive);
+    on('stop', 'click', () => end());
+    on('stopOther', 'click', async () => {
+        if (state.remote?.id) {
+            await api(`LiveCam/Broadcasts/${state.remote.id}`, { method: 'DELETE' });
+            await pollStatus();
+        }
+    });
+    for (const id of ['camera', 'microphone', 'quality', 'noise', 'echo']) {
+        on(id, 'change', () => {
+            saveSettings();
+            renderUpload();
+            if (state.phase === 'preview') enableCamera();
+        });
+    }
+    on('title', 'change', saveSettings);
+}

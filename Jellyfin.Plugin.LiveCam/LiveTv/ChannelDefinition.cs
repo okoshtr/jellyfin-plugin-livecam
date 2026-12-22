@@ -1,0 +1,97 @@
+using System;
+using System.IO;
+using Jellyfin.Plugin.LiveCam.Broadcasting;
+using MediaBrowser.Controller.LiveTv;
+using MediaBrowser.Model.LiveTv;
+
+namespace Jellyfin.Plugin.LiveCam.LiveTv;
+
+/// <summary>
+/// The single description of the channel, used both for direct publishing and by guide refreshes.
+/// </summary>
+internal static class ChannelDefinition
+{
+    public const string ServiceName = "LiveCam";
+    public const string ChannelId = "livecam";
+
+    public static string ChannelName
+    {
+        get
+        {
+            var name = Plugin.Instance?.Configuration.ChannelName?.Trim();
+            return string.IsNullOrEmpty(name) ? ServiceName : name;
+        }
+    }
+
+    public static ChannelInfo CreateChannel() => new()
+    {
+        Id = ChannelId,
+        Name = ChannelName,
+        ChannelType = ChannelType.TV,
+        ImagePath = EnsureImage(),
+        HasImage = true,
+        IsHD = true
+    };
+
+    public static ProgramInfo CreateProgram(Broadcast broadcast) => new()
+    {
+        Id = "livecam_" + broadcast.StartedUtc.Ticks,
+        ChannelId = ChannelId,
+        Name = broadcast.Title.Length == 0 ? ChannelName : broadcast.Title,
+        StartDate = broadcast.StartedUtc,
+        EndDate = broadcast.StartedUtc.AddHours(12),
+        IsLive = true,
+        IsHD = broadcast.Settings.Height >= 720
+    };
+
+    /// <summary>
+    /// Writes the configured or built-in channel image to the plugin data folder.
+    /// The file name changes with the content so Jellyfin picks up a new image.
+    /// </summary>
+    private static string? EnsureImage()
+    {
+        var plugin = Plugin.Instance;
+        if (plugin is null)
+        {
+            return null;
+        }
+
+        var (bytes, extension) = ReadImage(plugin.Configuration.ChannelImage);
+        var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes))[..16];
+        var path = Path.Combine(plugin.DataFolderPath, "channel-" + hash + extension);
+        if (!File.Exists(path))
+        {
+            Directory.CreateDirectory(plugin.DataFolderPath);
+            File.WriteAllBytes(path, bytes);
+        }
+
+        return path;
+    }
+
+    private static (byte[] Bytes, string Extension) ReadImage(string? configured)
+    {
+        if (!string.IsNullOrEmpty(configured) && configured.Length <= 3_000_000)
+        {
+            var buffer = new byte[configured.Length];
+            if (Convert.TryFromBase64String(configured, buffer, out var written) && written > 4)
+            {
+                var bytes = buffer[..written];
+                if (bytes[0] == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E && bytes[3] == 0x47)
+                {
+                    return (bytes, ".png");
+                }
+
+                if (bytes[0] == 0xFF && bytes[1] == 0xD8)
+                {
+                    return (bytes, ".jpg");
+                }
+            }
+        }
+
+        using var stream = typeof(ChannelDefinition).Assembly.GetManifestResourceStream("Jellyfin.Plugin.LiveCam.Images.channel.png")
+            ?? throw new InvalidOperationException("The built-in channel image is missing.");
+        using var memory = new MemoryStream();
+        stream.CopyTo(memory);
+        return (memory.ToArray(), ".png");
+    }
+}

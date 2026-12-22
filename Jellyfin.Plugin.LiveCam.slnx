@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Jellyfin.Plugin.LiveCam/Jellyfin.Plugin.LiveCam.csproj" />
+  <Project Path="tests/Jellyfin.Plugin.LiveCam.Tests/Jellyfin.Plugin.LiveCam.Tests.csproj" />
+</Solution>
