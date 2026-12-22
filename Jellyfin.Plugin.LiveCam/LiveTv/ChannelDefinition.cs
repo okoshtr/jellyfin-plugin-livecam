@@ -41,6 +41,8 @@ internal static class ChannelDefinition
         StartDate = broadcast.StartedUtc,
         EndDate = broadcast.StartedUtc.AddHours(12),
         IsLive = true,
+        ImagePath = EnsureImage(),
+        HasImage = true,
         IsHD = broadcast.Settings.Height >= 720
     };
 

@@ -37,6 +37,11 @@ async function installClockCamera(context, { audio = true } = {}) {
             canvas.width = 1280;
             canvas.height = 720;
             const g = canvas.getContext('2d');
+            // Timers of hidden tabs are throttled, timers in a worker are not. A real camera is not affected either way.
+            const every = (ms, work) => {
+                const worker = new Worker(URL.createObjectURL(new Blob([`setInterval(() => postMessage(0), ${ms})`])));
+                worker.onmessage = work;
+            };
             const draw = () => {
                 const now = Date.now();
                 g.fillStyle = '#204060';
@@ -51,7 +56,7 @@ async function installClockCamera(context, { audio = true } = {}) {
                 g.font = '60px monospace';
                 g.fillText(new Date(now).toISOString().slice(11, 23), 40, 260);
             };
-            setInterval(draw, 1000 / 60);
+            every(1000 / 60, draw);
             const stream = canvas.captureStream(30);
             if (withAudio && constraints.audio) {
                 const ac = new AudioContext();
@@ -63,14 +68,14 @@ async function installClockCamera(context, { audio = true } = {}) {
                 osc.connect(gain).connect(out);
                 osc.start();
                 let scheduled = 0;
-                setInterval(() => {
+                every(50, () => {
                     const next = Math.ceil((Date.now() + 1) / 1000) * 1000;
                     if (next === scheduled || next - Date.now() > 300) return;
                     scheduled = next;
                     const at = ac.currentTime + (next - Date.now()) / 1000;
                     gain.gain.setValueAtTime(0.8, at);
                     gain.gain.setValueAtTime(0, at + 0.1);
-                }, 50);
+                });
                 stream.addTrack(out.stream.getAudioTracks()[0]);
             }
             return stream;

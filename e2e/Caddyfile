@@ -1,0 +1,18 @@
+{
+	auto_https disable_redirects
+	admin off
+}
+https://localhost:8443 {
+	tls internal
+	request_body {
+		max_size 1MB
+	}
+	reverse_proxy localhost:8096
+}
+https://localhost:8444 {
+	tls internal
+	request_body {
+		max_size 1MB
+	}
+	reverse_proxy localhost:8097
+}

@@ -75,15 +75,12 @@ export default function (view) {
         const allowed = (config.BroadcasterUserIds || []).map(id => id.replaceAll('-', ''));
         $('users').replaceChildren(...users.filter(u => !u.Policy.IsAdministrator).map(user => {
             const label = document.createElement('label');
-            label.className = 'checkboxContainer';
-            const box = document.createElement('input', { is: 'emby-checkbox' });
-            box.setAttribute('is', 'emby-checkbox');
-            box.type = 'checkbox';
+            // Jellyfin's custom element polyfill only upgrades elements created from markup.
+            label.innerHTML = '<input is="emby-checkbox" type="checkbox" /><span></span>';
+            const box = label.querySelector('input');
             box.value = user.Id;
             box.checked = allowed.includes(user.Id.replaceAll('-', ''));
-            const name = document.createElement('span');
-            name.textContent = user.Name;
-            label.append(box, name);
+            label.querySelector('span').textContent = user.Name;
             return label;
         }));
         Dashboard.hideLoadingMsg();

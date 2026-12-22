@@ -19,6 +19,7 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<IEncoderFactory, FfmpegEncoderFactory>();
         serviceCollection.AddSingleton<BroadcastManager>();
         serviceCollection.AddHostedService<BroadcastLifetimeService>();
+        serviceCollection.AddHostedService<SegmentJanitor>();
         serviceCollection.AddSingleton<ILiveTvService, LiveCamTvService>();
     }
 }

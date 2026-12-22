@@ -229,7 +229,8 @@ async function refreshDevices() {
 
 function renderUpload() {
     const quality = QUALITIES[$('quality').value];
-    $('upload').textContent = t('upload', Math.ceil((quality.video + AUDIO_BITRATE) / 1e5 * 1.1) / 10);
+    const megabits = Math.ceil((quality.video + AUDIO_BITRATE) / 1e5 * 1.1) / 10;
+    $('upload').textContent = t('upload', megabits.toLocaleString(document.documentElement.lang || undefined));
 }
 
 function saveSettings() {

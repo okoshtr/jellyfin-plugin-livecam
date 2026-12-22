@@ -98,6 +98,11 @@ public class ChannelPublisher : IChannelPublisher
                 DateModified = DateTime.UtcNow,
                 Tags = ["Live"]
             };
+            if (info.ImagePath is not null)
+            {
+                program.SetImagePath(ImageType.Primary, info.ImagePath);
+            }
+
             _libraryManager.CreateItems([program], channel, CancellationToken.None);
         }
     }
