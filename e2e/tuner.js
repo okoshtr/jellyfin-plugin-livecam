@@ -90,7 +90,8 @@ async function playTuner(token) {
     await lib.goLive(sender);
     await lib.waitForChannel(admin);
     await browser.close();
-    const removed = await lib.call('/Plugins/7b0c7a523a1f4f0a9d2e5c6b1a9e4d31/0.1.0.0', admin, { method: 'DELETE' });
+    const plugin = (await (await lib.call('/Plugins', admin)).json()).find(p => p.Name === 'LiveCam');
+    const removed = await lib.call(`/Plugins/${plugin.Id}/${plugin.Version}`, admin, { method: 'DELETE' });
     assert.strictEqual(removed.status, 204);
     const restartedAt = new Date().toISOString();
     docker('restart', CONTAINER);

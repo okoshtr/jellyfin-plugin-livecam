@@ -36,7 +36,7 @@ Docker example:
 
 ```bash
 mkdir -p /path/to/config/plugins/LiveCam
-unzip LiveCam_0.1.0.0.zip -d /path/to/config/plugins/LiveCam
+unzip LiveCam_0.2.0.0.zip -d /path/to/config/plugins/LiveCam
 docker restart jellyfin
 ```
 
@@ -69,15 +69,25 @@ Start OBS's **virtual camera** and select it as camera. It carries **no sound**:
 route OBS audio through a virtual audio cable (VB-CABLE on Windows, BlackHole on macOS, a PulseAudio/PipeWire
 loopback on Linux). Leave noise suppression and echo cancellation off for music.
 
-| Quality | Approximate upload |
-|---|---|
-| 480p | 1.8 Mbit/s |
-| 720p (default) | 3.5 Mbit/s |
-| 1080p | 6.8 Mbit/s |
+| Upload in Mbit/s | 30 fps | 60 fps | 120 fps |
+|---|---|---|---|
+| 480p | 2.2 | 3.2 | 4.6 |
+| 720p (default) | 4.1 | 6.1 | 9.1 |
+| 1080p | 6.8 | 10 | 15 |
+| 1440p | 14 | 20 | 30 |
+| 4K | 27 | 40 | 60 |
+
+The camera decides what is possible: LiveCam never upscales, and the page shows what the camera delivers.
+For OBS, set output resolution and FPS in *Settings → Video* before starting the virtual camera.
+
+Above 1080p30, choose a graphics card encoder in the settings (NVENC, Quick Sync or AMF). If it does not
+work, the CPU is used. **The graphics card encoders have not been tested on real hardware yet.** 4K at
+120 fps exceeds what most viewer devices can decode as H.264; Jellyfin then transcodes, which costs more
+server power.
 
 ## Settings
 
-*Dashboard → Plugins → LiveCam → Settings*: channel name, channel image, maximum quality, idle timeout
+*Dashboard → Plugins → LiveCam → Settings*: channel name, channel image, maximum resolution and frame rate, video encoder, idle timeout
 (default 30 s) and additional users who may broadcast. The server enforces the permission. Jellyfin shows
 plugin pages to administrators only, so non-administrators have **no broadcast page yet**.
 
@@ -89,7 +99,7 @@ plugin pages to administrators only, so non-administrators have **no broadcast p
 * A short network loss is bridged automatically. After 30 s without data, or when more than 45 s of video
   wait in the browser, the broadcast ends.
 * Stopping takes a few seconds while viewers' players close; then the channel disappears.
-* The plugin keeps the last few seconds of the stream in memory only (about 8–25 MB, depending on quality) and writes no video
+* The plugin keeps the last few seconds of the stream in memory only (8 to 160 MB, depending on quality) and writes no video
   to disk. Jellyfin itself writes HLS segments for each viewer into its transcode folder and never deletes
   them for live streams; LiveCam deletes those of its own channel after 10 minutes, so a viewer cannot
   rewind further than that.
@@ -97,7 +107,7 @@ plugin pages to administrators only, so non-administrators have **no broadcast p
   still force a recording through Jellyfin's API.
 * Live TV appears in the menu as soon as the plugin is installed, also while nothing is broadcast.
 * The server re-encodes the browser's video to H.264/AAC, about 0.3 (720p, calm picture) to 1.1 (1080p,
-  busy picture) CPU cores on a 2.1 GHz Xeon. Hardware encoding is not used.
+  busy picture, 30 fps) CPU cores on a 2.1 GHz Xeon with the CPU encoder.
 * Jellyfin serves a running live stream under `/LiveTv/LiveStreamFiles/<random id>/` **without sign-in**;
   the id is the protection. Jellyfin writes it to its server log, so treat logs accordingly while live.
 

@@ -12,5 +12,6 @@ namespace Jellyfin.Plugin.LiveCam.Api;
 /// <param name="BroadcastId">The id, only for the owner or an administrator.</param>
 /// <param name="StartedUtc">The start time.</param>
 /// <param name="Viewers">How many sessions are playing the channel.</param>
-/// <param name="MaxQuality">The highest allowed preset.</param>
-public record StatusResponse(bool Live, bool OnAir, bool Mine, bool CanStop, string? BroadcastId, DateTime? StartedUtc, int Viewers, int MaxQuality);
+/// <param name="MaxQuality">The highest allowed resolution.</param>
+/// <param name="MaxFps">The highest allowed frame rate.</param>
+public record StatusResponse(bool Live, bool OnAir, bool Mine, bool CanStop, string? BroadcastId, DateTime? StartedUtc, int Viewers, int MaxQuality, int MaxFps);

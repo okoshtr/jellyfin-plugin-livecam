@@ -19,7 +19,25 @@
                         <option value="480">480p</option>
                         <option value="720">720p</option>
                         <option value="1080">1080p</option>
+                        <option value="1440">1440p</option>
+                        <option value="2160">4K (2160p)</option>
                     </select>
+                </div>
+                <div class="selectContainer">
+                    <select is="emby-select" data-id="maxFps" data-t-label="maxFps">
+                        <option value="30">30 fps</option>
+                        <option value="60">60 fps</option>
+                        <option value="120">120 fps</option>
+                    </select>
+                </div>
+                <div class="selectContainer">
+                    <select is="emby-select" data-id="encoder" data-t-label="encoder">
+                        <option value="software">CPU (libx264)</option>
+                        <option value="nvenc">NVIDIA (NVENC)</option>
+                        <option value="qsv">Intel (Quick Sync)</option>
+                        <option value="amf">AMD (AMF)</option>
+                    </select>
+                    <div class="fieldDescription" data-t="encoderHint"></div>
                 </div>
                 <div class="inputContainer">
                     <label class="inputLabel inputLabelUnfocused" for="lcTimeout" data-t="timeout"></label>

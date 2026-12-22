@@ -35,6 +35,7 @@
                         <span data-id="connection"></span>
                         <span data-id="duration"></span>
                         <span data-id="viewers"></span>
+                        <span data-id="format"></span>
                     </div>
                     <button is="emby-button" type="button" class="raised button-submit block lc-go" data-id="enable" data-t="enableCamera"></button>
                     <button is="emby-button" type="button" class="raised button-submit block lc-go" data-id="go" data-t="goLive" hidden></button>
@@ -56,7 +57,12 @@
                     </div>
                     <div class="selectContainer">
                         <select is="emby-select" data-id="quality" data-t-label="quality"></select>
+                    </div>
+                    <div class="selectContainer">
+                        <select is="emby-select" data-id="fps" data-t-label="fps"></select>
                         <div class="fieldDescription" data-id="upload"></div>
+                        <div class="fieldDescription" data-id="capture"></div>
+                        <div class="fieldDescription" data-t="highHint"></div>
                     </div>
                     <label class="checkboxContainer">
                         <input is="emby-checkbox" type="checkbox" data-id="noise" />

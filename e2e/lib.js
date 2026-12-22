@@ -34,9 +34,12 @@ async function installClockCamera(context, { audio = true } = {}) {
         if (!real) return;
         navigator.mediaDevices.getUserMedia = async constraints => {
             const canvas = document.createElement('canvas');
-            canvas.width = 1280;
-            canvas.height = 720;
+            // Honour the requested size and frame rate, like a camera would; drawing is in 1280x720 units.
+            canvas.width = constraints.video?.width?.ideal || 1280;
+            canvas.height = constraints.video?.height?.ideal || 720;
+            const fps = constraints.video?.frameRate?.ideal || 30;
             const g = canvas.getContext('2d');
+            g.scale(canvas.width / 1280, canvas.height / 720);
             // Timers of hidden tabs are throttled, timers in a worker are not. A real camera is not affected either way.
             const every = (ms, work) => {
                 const worker = new Worker(URL.createObjectURL(new Blob([`setInterval(() => postMessage(0), ${ms})`])));
@@ -56,8 +59,8 @@ async function installClockCamera(context, { audio = true } = {}) {
                 g.font = '60px monospace';
                 g.fillText(new Date(now).toISOString().slice(11, 23), 40, 260);
             };
-            every(1000 / 60, draw);
-            const stream = canvas.captureStream(30);
+            every(1000 / Math.max(60, fps), draw);
+            const stream = canvas.captureStream(fps);
             if (withAudio && constraints.audio) {
                 const ac = new AudioContext();
                 const out = ac.createMediaStreamDestination();

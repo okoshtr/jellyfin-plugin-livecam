@@ -11,7 +11,10 @@ const STRINGS = {
         camera: 'Camera',
         microphone: 'Microphone',
         noMicrophone: 'No microphone (silent)',
-        quality: 'Quality',
+        quality: 'Resolution',
+        fps: 'Frame rate',
+        capture: 'Camera delivers {0}.',
+        highHint: 'Above 1080p30 a graphics card encoder on the server is recommended (settings). Not every viewer device can play 4K or 120 fps.',
         upload: 'Needs about {0} Mbit/s upload.',
         noise: 'Noise suppression',
         echo: 'Echo cancellation and automatic gain',
@@ -40,7 +43,7 @@ const STRINGS = {
         errBusy: 'Someone else is already broadcasting.',
         errStart: 'The broadcast could not be started.',
         errEnded: 'The server ended the broadcast (connection lost for too long or server restarted). You can go live again.',
-        errBacklog: 'The connection is too slow or was down for too long. Try a lower quality.',
+        errBacklog: 'The connection or the server is too slow, or the connection was down for too long. Try a lower resolution or frame rate, or a graphics card encoder.',
         errCamera: 'The camera stopped delivering video. The broadcast was ended.',
         errRecorder: 'Recording failed. The broadcast was ended.'
     },
@@ -53,7 +56,10 @@ const STRINGS = {
         camera: 'Kamera',
         microphone: 'Mikrofon',
         noMicrophone: 'Kein Mikrofon (stumm)',
-        quality: 'Qualität',
+        quality: 'Auflösung',
+        fps: 'Bildrate',
+        capture: 'Die Kamera liefert {0}.',
+        highHint: 'Oberhalb von 1080p30 wird auf dem Server ein Grafikkarten-Encoder empfohlen (Einstellungen). Nicht jedes Zuschauergerät spielt 4K oder 120 FPS ab.',
         upload: 'Braucht etwa {0} Mbit/s Upload.',
         noise: 'Rauschunterdrückung',
         echo: 'Echounterdrückung und automatische Lautstärke',
@@ -82,17 +88,21 @@ const STRINGS = {
         errBusy: 'Es sendet bereits jemand anderes.',
         errStart: 'Die Sendung konnte nicht gestartet werden.',
         errEnded: 'Der Server hat die Sendung beendet (Verbindung zu lange unterbrochen oder Server neu gestartet). Du kannst erneut live gehen.',
-        errBacklog: 'Die Verbindung ist zu langsam oder war zu lange weg. Versuche eine niedrigere Qualität.',
+        errBacklog: 'Verbindung oder Server sind zu langsam, oder die Verbindung war zu lange weg. Versuche eine niedrigere Auflösung oder Bildrate oder einen Grafikkarten-Encoder.',
         errCamera: 'Die Kamera liefert kein Bild mehr. Die Sendung wurde beendet.',
         errRecorder: 'Die Aufnahme ist fehlgeschlagen. Die Sendung wurde beendet.'
     }
 };
 
 const QUALITIES = {
-    480: { label: '480p', width: 854, height: 480, video: 1500000 },
-    720: { label: '720p', width: 1280, height: 720, video: 3000000 },
-    1080: { label: '1080p', width: 1920, height: 1080, video: 6000000 }
+    480: { label: '480p', width: 854, height: 480, video: 1800000 },
+    720: { label: '720p', width: 1280, height: 720, video: 3600000 },
+    1080: { label: '1080p', width: 1920, height: 1080, video: 6000000 },
+    1440: { label: '1440p', width: 2560, height: 1440, video: 12000000 },
+    2160: { label: '4K (2160p)', width: 3840, height: 2160, video: 24000000 }
 };
+// Upload bitrate relative to 30 fps.
+const FRAME_RATES = { 30: 1, 60: 1.5, 120: 2.25 };
 const AUDIO_BITRATE = 128000;
 const MIME_TYPES = [
     'video/webm;codecs=vp8,opus',
@@ -102,7 +112,7 @@ const MIME_TYPES = [
     'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
     'video/mp4'
 ];
-const CHUNK_BYTES = 512 * 1024; // stays below common reverse proxy body limits
+const CHUNK_BYTES = 900 * 1024; // stays below common reverse proxy body limits
 const MAX_BACKLOG_MS = 45000;
 const STORE_KEY = 'livecam-settings';
 
@@ -143,6 +153,7 @@ const state = {
     analyser: null,
     lastSoundAt: 0,
     view: null,
+    output: '',
     timer: 0,
     ticks: 0,
     badge: null
@@ -173,11 +184,14 @@ function render() {
     $('stopOther').hidden = !state.remote?.canStop;
     $('status').hidden = state.phase !== 'live';
     $('meterBox').hidden = !state.stream?.getAudioTracks().length;
-    for (const id of ['camera', 'microphone', 'quality', 'noise', 'echo', 'title']) {
+    for (const id of ['camera', 'microphone', 'quality', 'fps', 'noise', 'echo', 'title']) {
         $(id).disabled = live;
     }
 
     const video = state.stream?.getVideoTracks()[0];
+    const delivered = video?.getSettings();
+    $('capture').textContent = delivered?.width
+        ? t('capture', `${delivered.width}×${delivered.height}, ${Math.round(delivered.frameRate || 0)} fps`) : '';
     $('obsHint').hidden = !(video && /obs/i.test(video.label));
     const audio = state.stream?.getAudioTracks()[0];
     $('silentHint').hidden = !(audio && performance.now() - state.lastSoundAt > 5000);
@@ -190,6 +204,7 @@ function render() {
         $('connection').textContent = t(connection);
         $('duration').textContent = t('duration', clock);
         $('viewers').textContent = t('viewers', state.viewers);
+        $('format').textContent = state.output;
     }
 }
 
@@ -227,9 +242,12 @@ async function refreshDevices() {
     fillSelect($('microphone'), [...list('audioinput', t('microphone')), ['none', t('noMicrophone')]], saved.microphone);
 }
 
+function videoBitrate() {
+    return Math.round(QUALITIES[$('quality').value].video * FRAME_RATES[$('fps').value]);
+}
+
 function renderUpload() {
-    const quality = QUALITIES[$('quality').value];
-    const megabits = Math.ceil((quality.video + AUDIO_BITRATE) / 1e5 * 1.1) / 10;
+    const megabits = Math.ceil((videoBitrate() + AUDIO_BITRATE) / 1e5 * 1.1) / 10;
     $('upload').textContent = t('upload', megabits.toLocaleString(document.documentElement.lang || undefined));
 }
 
@@ -240,6 +258,7 @@ function saveSettings() {
         camera: pick('camera'),
         microphone: pick('microphone'),
         quality: $('quality').value,
+        fps: $('fps').value,
         title: $('title').value,
         noise: $('noise').checked,
         echo: $('echo').checked
@@ -264,7 +283,7 @@ async function openMedia() {
     const video = {
         width: { ideal: quality.width },
         height: { ideal: quality.height },
-        frameRate: { ideal: 30 },
+        frameRate: { ideal: Number($('fps').value) },
         ...(settings.camera && { deviceId: { ideal: settings.camera } })
     };
     const audio = settings.microphone === 'none' ? false : {
@@ -352,11 +371,15 @@ async function goLive() {
 
     const video = state.stream.getVideoTracks()[0].getSettings();
     const quality = QUALITIES[$('quality').value];
-    const mimeType = MIME_TYPES.find(type => MediaRecorder.isTypeSupported(type)) || '';
+    const fps = Math.min(Number($('fps').value), Math.round(video.frameRate || 30));
+    // Large pictures need the browser's H.264 encoder, which is usually hardware accelerated.
+    const large = Number($('quality').value) * fps > 1080 * 30;
+    const types = large ? [...MIME_TYPES].sort((a, b) => b.includes('h264') - a.includes('h264')) : MIME_TYPES;
+    const mimeType = types.find(type => MediaRecorder.isTypeSupported(type)) || '';
     try {
         const recorder = new MediaRecorder(state.stream, {
             mimeType,
-            videoBitsPerSecond: quality.video,
+            videoBitsPerSecond: videoBitrate(),
             audioBitsPerSecond: AUDIO_BITRATE,
             videoKeyFrameIntervalDuration: 2000
         });
@@ -366,6 +389,7 @@ async function goLive() {
             body: JSON.stringify({
                 Title: $('title').value,
                 Quality: Number($('quality').value),
+                Fps: fps,
                 MimeType: recorder.mimeType || mimeType,
                 HasAudio: state.stream.getAudioTracks().length > 0,
                 Width: video.width || quality.width,
@@ -376,7 +400,8 @@ async function goLive() {
             throw new Error(response.status === 409 ? 'errBusy' : response.status === 403 ? 'forbidden' : 'errStart');
         }
 
-        const { Id } = await response.json();
+        const { Id, Width, Height, Fps, Encoder } = await response.json();
+        state.output = `${Width}×${Height}, ${Fps} fps, ${Encoder === 'software' ? 'CPU' : Encoder.toUpperCase()}`;
         Object.assign(state, {
             broadcastId: Id, recorder, queue: [], sequence: 0, retryAt: 0, phase: 'live',
             startedAt: Date.now(), connection: 'connecting', viewers: 0, onAir: false
@@ -479,7 +504,8 @@ async function pollStatus() {
             live: status.Live && status.BroadcastId !== state.broadcastId,
             canStop: status.CanStop,
             id: status.BroadcastId,
-            maxQuality: status.MaxQuality
+            maxQuality: status.MaxQuality,
+            maxFps: status.MaxFps
         };
         state.viewers = status.Viewers;
         state.onAir = status.OnAir;
@@ -490,18 +516,23 @@ async function pollStatus() {
     render();
 }
 
-function renderQualities() {
-    if (!state.view || state.phase === 'live') return;
-    const max = state.remote?.maxQuality || 1080;
-    const select = $('quality');
-    const current = select.value || loadSettings().quality || '720';
-    const options = Object.entries(QUALITIES).filter(([height]) => Number(height) <= max).map(([h, q]) => [h, q.label]);
+// Offers the choices up to the configured maximum, keeping the current one if possible.
+function fillLimited(id, entries, max, fallback) {
+    const select = $(id);
+    const current = select.value || loadSettings()[id] || fallback;
+    const options = entries.filter(([value]) => Number(value) <= max);
     if (select.options.length !== options.length) {
         fillSelect(select, options, current);
         if (!options.some(([value]) => value === current)) {
             select.value = options[options.length - 1][0];
         }
     }
+}
+
+function renderQualities() {
+    if (!state.view || state.phase === 'live') return;
+    fillLimited('quality', Object.entries(QUALITIES).map(([h, q]) => [h, q.label]), state.remote?.maxQuality || 2160, '720');
+    fillLimited('fps', Object.keys(FRAME_RATES).map(f => [f, `${f} fps`]), state.remote?.maxFps || 120, '30');
     renderUpload();
 }
 
@@ -579,7 +610,7 @@ export default function (view) {
             await pollStatus();
         }
     });
-    for (const id of ['camera', 'microphone', 'quality', 'noise', 'echo']) {
+    for (const id of ['camera', 'microphone', 'quality', 'fps', 'noise', 'echo']) {
         on(id, 'change', () => {
             saveSettings();
             renderUpload();

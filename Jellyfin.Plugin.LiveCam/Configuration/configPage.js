@@ -11,7 +11,10 @@ const STRINGS = {
         defaultImage: 'The built-in image is used.',
         imageTooLarge: 'The image is larger than 2 MB.',
         resetImage: 'Use built-in image',
-        maxQuality: 'Maximum quality',
+        maxQuality: 'Maximum resolution',
+        maxFps: 'Maximum frame rate',
+        encoder: 'Video encoder',
+        encoderHint: 'Pick the graphics card of the server for high resolutions. If it does not work, the CPU is used; the broadcast page shows which one is active.',
         timeout: 'End a broadcast after this many seconds without data',
         broadcasters: 'Who may broadcast',
         broadcastersHint: 'Administrators always may. Other users selected here are accepted by the server, but Jellyfin shows plugin pages to administrators only, so they have no broadcast page yet.',
@@ -27,7 +30,10 @@ const STRINGS = {
         defaultImage: 'Das mitgelieferte Bild wird verwendet.',
         imageTooLarge: 'Das Bild ist größer als 2 MB.',
         resetImage: 'Mitgeliefertes Bild verwenden',
-        maxQuality: 'Höchste Qualität',
+        maxQuality: 'Höchste Auflösung',
+        maxFps: 'Höchste Bildrate',
+        encoder: 'Video-Encoder',
+        encoderHint: 'Für hohe Auflösungen die Grafikkarte des Servers wählen. Funktioniert sie nicht, wird die CPU benutzt; die Sendeseite zeigt, was aktiv ist.',
         timeout: 'Sendung nach so vielen Sekunden ohne Daten beenden',
         broadcasters: 'Wer senden darf',
         broadcastersHint: 'Administratoren dürfen immer. Hier ausgewählte andere Nutzer akzeptiert der Server, Jellyfin zeigt Plugin-Seiten aber nur Administratoren, sie haben also noch keine Sendeseite.',
@@ -67,7 +73,9 @@ export default function (view) {
             ApiClient.getUsers()
         ]);
         $('channelName').value = config.ChannelName;
-        $('maxHeight').value = config.MaxHeight;
+        $('maxHeight').value = config.MaxResolution;
+        $('maxFps').value = config.MaxFps;
+        $('encoder').value = config.VideoEncoder;
         $('timeout').value = config.IdleTimeoutSeconds;
         image = config.ChannelImage || '';
         showImageState();
@@ -110,7 +118,9 @@ export default function (view) {
         const config = await ApiClient.getPluginConfiguration(PLUGIN_ID);
         config.ChannelName = $('channelName').value.trim();
         config.ChannelImage = image;
-        config.MaxHeight = Number($('maxHeight').value);
+        config.MaxResolution = Number($('maxHeight').value);
+        config.MaxFps = Number($('maxFps').value);
+        config.VideoEncoder = $('encoder').value;
         config.IdleTimeoutSeconds = Number($('timeout').value) || 30;
         config.BroadcasterUserIds = [...$('users').querySelectorAll('input:checked')].map(box => box.value);
         const result = await ApiClient.updatePluginConfiguration(PLUGIN_ID, config);

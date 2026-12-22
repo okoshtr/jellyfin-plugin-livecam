@@ -40,7 +40,9 @@ public class LiveCamController : ControllerBase
         _userManager = userManager;
     }
 
-    private static int MaxQuality => Plugin.Instance?.Configuration.MaxHeight ?? 1080;
+    private static int MaxQuality => Plugin.Instance?.Configuration.MaxResolution ?? 2160;
+
+    private static int MaxFps => Plugin.Instance?.Configuration.MaxFps ?? 120;
 
     /// <summary>
     /// Gets the broadcast state.
@@ -57,7 +59,7 @@ public class LiveCamController : ControllerBase
         var broadcast = _manager.Current;
         if (broadcast is null)
         {
-            return new StatusResponse(false, false, false, false, null, null, 0, MaxQuality);
+            return new StatusResponse(false, false, false, false, null, null, 0, MaxQuality, MaxFps);
         }
 
         var mine = broadcast.OwnerId == userId;
@@ -69,7 +71,8 @@ public class LiveCamController : ControllerBase
             mine || isAdmin ? broadcast.Id : null,
             broadcast.StartedUtc,
             _manager.Viewers,
-            MaxQuality);
+            MaxQuality,
+            MaxFps);
     }
 
     /// <summary>
@@ -100,6 +103,14 @@ public class LiveCamController : ControllerBase
 
         var preset = QualityPreset.Get(request.Quality, MaxQuality);
         var (width, height) = FitSize(request.Width, request.Height, preset);
+        var fps = Math.Clamp(Math.Min(request.Fps, MaxFps), 15, 120);
+        var encoder = Plugin.Instance?.Configuration.VideoEncoder switch
+        {
+            VideoEncoders.Nvenc => VideoEncoders.Nvenc,
+            VideoEncoders.Qsv => VideoEncoders.Qsv,
+            VideoEncoders.Amf => VideoEncoders.Amf,
+            _ => VideoEncoders.Software
+        };
         var title = new string((request.Title ?? string.Empty).Where(c => !char.IsControl(c)).ToArray()).Trim();
         if (title.Length > MaxTitleLength)
         {
@@ -109,8 +120,14 @@ public class LiveCamController : ControllerBase
         var broadcast = await _manager.StartAsync(
             userId,
             title,
-            new EncoderSettings(inputFormat, request.HasAudio, width, height, preset.VideoBitrate)).ConfigureAwait(false);
-        return broadcast is null ? Conflict(new ErrorResponse("busy")) : new StartResponse(broadcast.Id);
+            new EncoderSettings(inputFormat, request.HasAudio, width, height, preset.Bitrate(fps), fps, encoder)).ConfigureAwait(false);
+        if (broadcast is null)
+        {
+            return Conflict(new ErrorResponse("busy"));
+        }
+
+        var used = broadcast.Settings;
+        return new StartResponse(broadcast.Id, used.Width, used.Height, used.Fps, used.Encoder);
     }
 
     /// <summary>

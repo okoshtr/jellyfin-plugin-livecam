@@ -21,3 +21,13 @@ Work goes straight to `main` (owner's instruction for this new repository). No r
 
 ## Build and test
 - `./build.sh` (needs Docker). E2E: `e2e/setup.sh`, then `node e2e/<test>.js`.
+
+## 0.2.0 (resolution up to 4K, frame rate up to 120 fps, hardware encoders)
+
+* User confirmed 0.1.0 works on their Windows server.
+* 60 min soak (0.1.0 code): PASS, 720p, memory/CPU/disk stable. Latency 5.5-5.7 s, then 9.4 s from minute 47 on
+  (viewer stayed behind, probably because builds ran in parallel; not verified).
+* 0.2.0: 24 unit tests, tests.js (14 cases; viewer 16 s behind after the 10 s outage in this run), tuner.js PASS.
+  quality.js PASS: 720p60, 720p120, 1080p60, 1440p30, 2160p30 with CPU encoder on 4 cores (latency 6.3 s, 4K 11.6 s).
+* Not tested: NVENC/QSV/AMF on real hardware (only the CPU fallback), 4K60/4K120.
+* Open: README/packaging done; catalog install and ZIP-in-fresh-container test, recording check by API, final report.

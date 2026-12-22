@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
@@ -28,6 +29,24 @@ public class FfmpegEncoderFactory : IEncoderFactory
     }
 
     /// <inheritdoc />
+    public async Task<EncoderSettings> ResolveAsync(EncoderSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        if (settings.Encoder == VideoEncoders.Software || await CanEncodeAsync(settings).ConfigureAwait(false))
+        {
+            return settings;
+        }
+
+        _logger.LogWarning(
+            "The {Encoder} encoder does not work for {Width}x{Height} at {Fps} fps, using the software encoder",
+            settings.Encoder,
+            settings.Width,
+            settings.Height,
+            settings.Fps);
+        return settings with { Encoder = VideoEncoders.Software };
+    }
+
+    /// <inheritdoc />
     public IEncoder Start(EncoderSettings settings, TsRingBuffer output)
     {
         var startInfo = new ProcessStartInfo
@@ -47,6 +66,39 @@ public class FfmpegEncoderFactory : IEncoderFactory
         var process = Process.Start(startInfo) ?? throw new InvalidOperationException("ffmpeg could not be started.");
         _logger.LogInformation("Started ffmpeg (process {ProcessId}) for a LiveCam broadcast", process.Id);
         return new FfmpegEncoder(process, output, _logger);
+    }
+
+    // Encodes a few test frames with the same codec options as the broadcast.
+    private async Task<bool> CanEncodeAsync(EncoderSettings settings)
+    {
+        var startInfo = new ProcessStartInfo { FileName = _mediaEncoder.EncoderPath, UseShellExecute = false, CreateNoWindow = true };
+        var source = string.Format(CultureInfo.InvariantCulture, "color=s={0}x{1}:r={2}", settings.Width, settings.Height, settings.Fps);
+        string[] arguments =
+        [
+            "-hide_banner", "-loglevel", "quiet", "-f", "lavfi", "-i", source,
+            "-vf", settings.Encoder == VideoEncoders.Qsv ? "format=nv12" : "format=yuv420p",
+            .. FfmpegArguments.CodecArguments(settings.Encoder),
+            "-b:v", settings.VideoBitrate.ToString(CultureInfo.InvariantCulture),
+            "-frames:v", "5", "-f", "null", "-"
+        ];
+        foreach (var argument in arguments)
+        {
+            startInfo.ArgumentList.Add(argument);
+        }
+
+        using var process = Process.Start(startInfo) ?? throw new InvalidOperationException("ffmpeg could not be started.");
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        try
+        {
+            await process.WaitForExitAsync(timeout.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            process.Kill(true);
+            return false;
+        }
+
+        return process.ExitCode == 0;
     }
 
     private sealed class FfmpegEncoder : IEncoder

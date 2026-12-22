@@ -8,8 +8,11 @@ public class StartRequest
     /// <summary>Gets or sets the title.</summary>
     public string? Title { get; set; }
 
-    /// <summary>Gets or sets the requested quality preset (480, 720, 1080).</summary>
+    /// <summary>Gets or sets the requested quality preset (480 to 2160).</summary>
     public int Quality { get; set; } = 720;
+
+    /// <summary>Gets or sets the requested frame rate.</summary>
+    public int Fps { get; set; } = 30;
 
     /// <summary>Gets or sets the MediaRecorder mime type.</summary>
     public string MimeType { get; set; } = string.Empty;

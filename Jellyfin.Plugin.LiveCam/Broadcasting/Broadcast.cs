@@ -54,8 +54,8 @@ public sealed class Broadcast : IAsyncDisposable
         StartedUtc = timeProvider.GetUtcNow().UtcDateTime;
         _lastActivity = timeProvider.GetTimestamp();
 
-        // About 40 seconds of video at the chosen bitrate.
-        Buffer = new TsRingBuffer(settings.VideoBitrate * 5);
+        // About 40 seconds of video at the chosen bitrate, but never more than 160 MB.
+        Buffer = new TsRingBuffer((int)Math.Min(settings.VideoBitrate * 5L, 160_000_000L));
         _encoder = encoderFactory.Start(settings, Buffer);
     }
 

@@ -8,6 +8,14 @@ namespace Jellyfin.Plugin.LiveCam.Broadcasting;
 /// </summary>
 public static class FfmpegArguments
 {
+    internal static string[] CodecArguments(string encoder) => encoder switch
+    {
+        VideoEncoders.Nvenc => ["-c:v", "h264_nvenc", "-preset", "p4", "-tune", "ll", "-rc", "cbr", "-profile:v", "high", "-bf", "0"],
+        VideoEncoders.Qsv => ["-c:v", "h264_qsv", "-preset", "veryfast", "-profile:v", "high", "-bf", "0"],
+        VideoEncoders.Amf => ["-c:v", "h264_amf", "-usage", "transcoding", "-quality", "speed", "-rc", "cbr", "-bf", "0"],
+        _ => ["-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency", "-profile:v", "high", "-sc_threshold", "0"]
+    };
+
     /// <summary>
     /// Builds the argument list.
     /// </summary>
@@ -30,19 +38,23 @@ public static class FfmpegArguments
 
         var filter = string.Format(
             CultureInfo.InvariantCulture,
-            "fps=30,scale={0}:{1}:force_original_aspect_ratio=decrease,pad={0}:{1}:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p",
+            "fps={2},scale={0}:{1}:force_original_aspect_ratio=decrease,pad={0}:{1}:(ow-iw)/2:(oh-ih)/2,setsar=1,format={3}",
             settings.Width,
-            settings.Height);
+            settings.Height,
+            settings.Fps,
+            settings.Encoder == VideoEncoders.Qsv ? "nv12" : "yuv420p");
         var bitrate = settings.VideoBitrate.ToString(CultureInfo.InvariantCulture);
 
+        args.AddRange(["-map", "0:v:0", "-map", settings.HasAudio ? "0:a:0" : "1:a:0", "-vf", filter]);
+        args.AddRange(CodecArguments(settings.Encoder));
+
+        // A keyframe every two seconds, so viewers can join quickly.
+        var gop = (settings.Fps * 2).ToString(CultureInfo.InvariantCulture);
         args.AddRange(
         [
-            "-map", "0:v:0", "-map", settings.HasAudio ? "0:a:0" : "1:a:0",
-            "-vf", filter,
-            "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency",
             "-b:v", bitrate, "-maxrate", bitrate,
-            "-bufsize", (settings.VideoBitrate * 2).ToString(CultureInfo.InvariantCulture),
-            "-g", "60", "-keyint_min", "60", "-sc_threshold", "0",
+            "-bufsize", (settings.VideoBitrate * 2L).ToString(CultureInfo.InvariantCulture),
+            "-g", gop,
             "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2"
         ]);
 

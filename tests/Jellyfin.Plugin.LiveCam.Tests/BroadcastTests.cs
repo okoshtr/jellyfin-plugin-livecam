@@ -71,6 +71,8 @@ public class BroadcastTests
     {
         public List<FakeEncoder> Encoders { get; } = [];
 
+        public Task<EncoderSettings> ResolveAsync(EncoderSettings settings) => Task.FromResult(settings);
+
         public IEncoder Start(EncoderSettings settings, TsRingBuffer output)
         {
             Encoders.Add(new FakeEncoder());

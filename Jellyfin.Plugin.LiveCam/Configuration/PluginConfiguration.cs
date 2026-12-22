@@ -19,9 +19,19 @@ public class PluginConfiguration : BasePluginConfiguration
     public string ChannelImage { get; set; } = string.Empty;
 
     /// <summary>
-    /// Gets or sets the highest quality preset a broadcaster may use (480, 720 or 1080).
+    /// Gets or sets the highest resolution a broadcaster may use (480, 720, 1080, 1440 or 2160).
     /// </summary>
-    public int MaxHeight { get; set; } = 1080;
+    public int MaxResolution { get; set; } = 2160;
+
+    /// <summary>
+    /// Gets or sets the highest frame rate a broadcaster may use (30, 60 or 120).
+    /// </summary>
+    public int MaxFps { get; set; } = 120;
+
+    /// <summary>
+    /// Gets or sets the H.264 encoder: "software", "nvenc", "qsv" or "amf".
+    /// </summary>
+    public string VideoEncoder { get; set; } = "software";
 
     /// <summary>
     /// Gets or sets the ids of non-administrators who may broadcast. Administrators always may.

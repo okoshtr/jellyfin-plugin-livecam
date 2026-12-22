@@ -26,10 +26,26 @@ public class FfmpegArgumentsTests
     }
 
     [Theory]
+    [InlineData("software", "libx264")]
+    [InlineData("nvenc", "h264_nvenc")]
+    [InlineData("qsv", "h264_qsv")]
+    [InlineData("amf", "h264_amf")]
+    public void EncoderAndFrameRateAreApplied(string encoder, string codec)
+    {
+        var args = FfmpegArguments.Build(new EncoderSettings("webm", true, 3840, 2160, 45_000_000, 120, encoder));
+
+        Assert.Contains(codec, args);
+        Assert.Contains("240", args);
+        Assert.Contains(args, a => a.StartsWith("fps=120,", System.StringComparison.Ordinal));
+    }
+
+    [Theory]
     [InlineData(1080, 1080, 1080)]
     [InlineData(1080, 720, 720)]
     [InlineData(720, 1080, 720)]
     [InlineData(1, 1080, 480)]
+    [InlineData(2160, 2160, 2160)]
+    [InlineData(2160, 1440, 1440)]
     public void QualityIsLimitedByTheConfiguredMaximum(int requested, int max, int expected)
     {
         Assert.Equal(expected, QualityPreset.Get(requested, max).Height);

@@ -1,3 +1,5 @@
+using System.Threading.Tasks;
+
 namespace Jellyfin.Plugin.LiveCam.Broadcasting;
 
 /// <summary>
@@ -5,6 +7,13 @@ namespace Jellyfin.Plugin.LiveCam.Broadcasting;
 /// </summary>
 public interface IEncoderFactory
 {
+    /// <summary>
+    /// Replaces a hardware encoder that does not work on this machine with the software encoder.
+    /// </summary>
+    /// <param name="settings">The wanted settings.</param>
+    /// <returns>The settings to use.</returns>
+    Task<EncoderSettings> ResolveAsync(EncoderSettings settings);
+
     /// <summary>
     /// Starts an encoder writing into <paramref name="output"/>.
     /// </summary>

@@ -59,9 +59,10 @@ public sealed class BroadcastManager : IAsyncDisposable
                 return null;
             }
 
+            settings = await _encoderFactory.ResolveAsync(settings).ConfigureAwait(false);
             var broadcast = new Broadcast(ownerId, title, settings, _encoderFactory, TimeProvider.System);
             _current = broadcast;
-            _logger.LogInformation("LiveCam broadcast started by user {UserId} at {Width}x{Height}", ownerId, settings.Width, settings.Height);
+            _logger.LogInformation("LiveCam broadcast started by user {UserId} at {Width}x{Height}, {Fps} fps, {Encoder}", ownerId, settings.Width, settings.Height, settings.Fps, settings.Encoder);
             return broadcast;
         }
         finally
