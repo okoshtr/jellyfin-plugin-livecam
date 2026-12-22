@@ -152,4 +152,76 @@ async function waitForPicture(page, timeout = 40000) {
     throw new Error('no picture');
 }
 
-module.exports = { URL_BASE, token, call, launch, installClockCamera, login, openLiveCam, goLive, findChannel, waitForChannel, play, sampleLatency, waitForPicture };
+// Measures sound and picture on the viewer side: offset between the flash and the beep of each second.
+function sampleSync(page, seconds) {
+    return page.evaluate(async duration => {
+        const video = [...document.querySelectorAll('video')].find(v => v.videoWidth);
+        if (!window.lcAudio) {
+            const context = new AudioContext();
+            const analyser = context.createAnalyser();
+            analyser.fftSize = 256;
+            const source = context.createMediaElementSource(video);
+            source.connect(analyser);
+            source.connect(context.destination);
+            await context.resume();
+            window.lcAudio = analyser;
+        }
+        const analyser = window.lcAudio;
+        const samples = new Float32Array(analyser.fftSize);
+        const canvas = document.createElement('canvas');
+        canvas.width = 64;
+        canvas.height = 36;
+        const g = canvas.getContext('2d', { willReadFrequently: true });
+        const flashes = [];
+        const beeps = [];
+        let white = true;
+        let loud = 0;
+        let maxPeak = 0;
+        let running = true;
+        const frame = now => {
+            g.drawImage(video, 0, 0, 64, 36);
+            const isWhite = g.getImageData(32, 22, 1, 1).data[0] > 160;
+            if (isWhite && !white) flashes.push(now);
+            white = isWhite;
+            if (running) video.requestVideoFrameCallback(frame);
+        };
+        video.requestVideoFrameCallback(frame);
+        const timer = setInterval(() => {
+            analyser.getFloatTimeDomainData(samples);
+            const peak = samples.reduce((m, s) => Math.max(m, Math.abs(s)), 0);
+            maxPeak = Math.max(maxPeak, peak);
+            const now = performance.now();
+            if (peak > 0.1) {
+                if (now - loud > 500) beeps.push(now);
+                loud = now;
+            }
+        }, 4);
+        await new Promise(r => setTimeout(r, duration * 1000));
+        running = false;
+        clearInterval(timer);
+        const offsets = flashes
+            .map(f => beeps.reduce((best, b) => Math.abs(b - f) < Math.abs(best) ? b - f : best, 1e9))
+            .filter(o => Math.abs(o) < 500)
+            .sort((a, b) => a - b);
+        return {
+            flashes: flashes.length, beeps: beeps.length, peak: Math.round(maxPeak * 100) / 100,
+            medianOffsetMs: offsets.length ? Math.round(offsets[Math.floor(offsets.length / 2)]) : null
+        };
+    }, seconds);
+}
+
+async function stopBroadcast(page) {
+    await page.click('#liveCamPage [data-id="stop"]');
+    await page.locator('#liveCamPage [data-id="enable"]:visible').waitFor();
+}
+
+async function waitUntil(check, timeout = 30000, what = 'condition') {
+    const end = Date.now() + timeout;
+    while (Date.now() < end) {
+        if (await check()) return;
+        await new Promise(r => setTimeout(r, 250));
+    }
+    throw new Error(`timeout waiting for ${what}`);
+}
+
+module.exports = { sampleSync, stopBroadcast, waitUntil, URL_BASE, token, call, launch, installClockCamera, login, openLiveCam, goLive, findChannel, waitForChannel, play, sampleLatency, waitForPicture };
