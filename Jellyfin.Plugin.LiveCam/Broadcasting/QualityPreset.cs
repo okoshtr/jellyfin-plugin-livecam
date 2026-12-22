@@ -29,6 +29,14 @@ public sealed record QualityPreset(int Height, int MaxWidth, int BaseBitrate)
     }
 
     /// <summary>
+    /// Gets the output bitrate: the broadcaster's choice within 0.5 to 100 Mbit/s, or the automatic one.
+    /// </summary>
+    /// <param name="fps">The frame rate.</param>
+    /// <param name="requestedKbps">The wanted bitrate in kbit/s, or 0.</param>
+    /// <returns>The bitrate in bit/s.</returns>
+    public int Bitrate(int fps, int requestedKbps) => requestedKbps > 0 ? Math.Clamp(requestedKbps, 500, 100_000) * 1000 : Bitrate(fps);
+
+    /// <summary>
     /// Gets the output bitrate for a frame rate. It grows slower than the frame rate.
     /// </summary>
     /// <param name="fps">The frame rate.</param>

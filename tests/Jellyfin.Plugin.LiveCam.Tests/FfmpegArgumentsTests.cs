@@ -26,6 +26,16 @@ public class FfmpegArgumentsTests
     }
 
     [Theory]
+    [InlineData(0, 3_000_000)]
+    [InlineData(100, 500_000)]
+    [InlineData(25_000, 25_000_000)]
+    [InlineData(999_999, 100_000_000)]
+    public void BitrateChoiceIsClamped(int kbps, int expected)
+    {
+        Assert.Equal(expected, QualityPreset.Get(720, 2160).Bitrate(30, kbps));
+    }
+
+    [Theory]
     [InlineData("software", "libx264")]
     [InlineData("nvenc", "h264_nvenc")]
     [InlineData("qsv", "h264_qsv")]

@@ -6,7 +6,7 @@ const lib = require('./lib');
 const CONTAINER = process.env.JF_CONTAINER || 'livecam-jf';
 const CONFIG = '/Plugins/7b0c7a523a1f4f0a9d2e5c6b1a9e4d31/Configuration';
 
-async function run(quality, fps, encoder) {
+async function run(quality, fps, encoder, bitrate = '') {
     const admin = await lib.token();
     const config = await (await lib.call(CONFIG, admin)).json();
     config.VideoEncoder = encoder;
@@ -21,6 +21,7 @@ async function run(quality, fps, encoder) {
         await lib.openLiveCam(sender);
         await sender.selectOption('#liveCamPage [data-id="quality"]', quality);
         await sender.selectOption('#liveCamPage [data-id="fps"]', fps);
+        await sender.fill('#liveCamPage [data-id="bitrate"]', bitrate);
         await sender.click('#liveCamPage [data-id="enable"]');
         await sender.click('#liveCamPage [data-id="go"]');
         const token = await lib.token('viewer');
@@ -37,6 +38,7 @@ async function run(quality, fps, encoder) {
         console.log(`${quality}p${fps} (${encoder} chosen): page shows "${shown}", viewer video ${size}, latency ${latency?.toFixed(1)} s`);
         assert(command.includes(`fps=${fps},`) && command.includes('libx264'));
         assert(latency !== null && latency < 15);
+        if (bitrate) assert(command.includes(`-b:v ${bitrate * 1e6} `) && shown.includes(`${bitrate} Mbit/s`));
         await lib.stopBroadcast(sender);
         await lib.waitUntil(async () => !await lib.findChannel(token), 30000, 'removal');
         return true;
@@ -56,7 +58,8 @@ async function run(quality, fps, encoder) {
         await run('1080', '60', 'software'),
         await run('1440', '30', 'qsv'),
         await run('720', '120', 'software'),
-        await run('2160', '30', 'software')
+        await run('2160', '30', 'software'),
+        await run('1080', '30', 'qsv', '25')
     ];
     console.log(results.every(Boolean) ? 'PASS quality' : 'FAIL quality');
     process.exit(results.every(Boolean) ? 0 : 1);

@@ -14,6 +14,9 @@ public class StartRequest
     /// <summary>Gets or sets the requested frame rate.</summary>
     public int Fps { get; set; } = 30;
 
+    /// <summary>Gets or sets the wanted video bitrate in kbit/s, or 0 to choose automatically.</summary>
+    public int BitrateKbps { get; set; }
+
     /// <summary>Gets or sets the MediaRecorder mime type.</summary>
     public string MimeType { get; set; } = string.Empty;
 

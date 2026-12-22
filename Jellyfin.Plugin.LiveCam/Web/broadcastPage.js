@@ -13,6 +13,7 @@ const STRINGS = {
         noMicrophone: 'No microphone (silent)',
         quality: 'Resolution',
         fps: 'Frame rate',
+        bitrate: 'Video bitrate in Mbit/s (empty = automatic)',
         capture: 'Camera delivers {0}.',
         highHint: 'Above 1080p30 a graphics card encoder on the server is recommended (settings). Not every viewer device can play 4K or 120 fps.',
         upload: 'Needs about {0} Mbit/s upload.',
@@ -58,6 +59,7 @@ const STRINGS = {
         noMicrophone: 'Kein Mikrofon (stumm)',
         quality: 'Auflösung',
         fps: 'Bildrate',
+        bitrate: 'Videobitrate in Mbit/s (leer = automatisch)',
         capture: 'Die Kamera liefert {0}.',
         highHint: 'Oberhalb von 1080p30 wird auf dem Server ein Grafikkarten-Encoder empfohlen (Einstellungen). Nicht jedes Zuschauergerät spielt 4K oder 120 FPS ab.',
         upload: 'Braucht etwa {0} Mbit/s Upload.',
@@ -184,7 +186,7 @@ function render() {
     $('stopOther').hidden = !state.remote?.canStop;
     $('status').hidden = state.phase !== 'live';
     $('meterBox').hidden = !state.stream?.getAudioTracks().length;
-    for (const id of ['camera', 'microphone', 'quality', 'fps', 'noise', 'echo', 'title']) {
+    for (const id of ['camera', 'microphone', 'quality', 'fps', 'bitrate', 'noise', 'echo', 'title']) {
         $(id).disabled = live;
     }
 
@@ -242,8 +244,16 @@ async function refreshDevices() {
     fillSelect($('microphone'), [...list('audioinput', t('microphone')), ['none', t('noMicrophone')]], saved.microphone);
 }
 
+// The wanted output bitrate in kbit/s, or 0 for automatic.
+function customKbps() {
+    const megabits = Number($('bitrate').value);
+    return megabits > 0 ? Math.round(Math.min(100, Math.max(0.5, megabits)) * 1000) : 0;
+}
+
+// The upload bitrate. It is above the output bitrate, so the server's second encode loses little.
 function videoBitrate() {
-    return Math.round(QUALITIES[$('quality').value].video * FRAME_RATES[$('fps').value]);
+    const custom = customKbps();
+    return custom ? custom * 1200 : Math.round(QUALITIES[$('quality').value].video * FRAME_RATES[$('fps').value]);
 }
 
 function renderUpload() {
@@ -259,6 +269,7 @@ function saveSettings() {
         microphone: pick('microphone'),
         quality: $('quality').value,
         fps: $('fps').value,
+        bitrate: $('bitrate').value,
         title: $('title').value,
         noise: $('noise').checked,
         echo: $('echo').checked
@@ -390,6 +401,7 @@ async function goLive() {
                 Title: $('title').value,
                 Quality: Number($('quality').value),
                 Fps: fps,
+                BitrateKbps: customKbps(),
                 MimeType: recorder.mimeType || mimeType,
                 HasAudio: state.stream.getAudioTracks().length > 0,
                 Width: video.width || quality.width,
@@ -400,8 +412,8 @@ async function goLive() {
             throw new Error(response.status === 409 ? 'errBusy' : response.status === 403 ? 'forbidden' : 'errStart');
         }
 
-        const { Id, Width, Height, Fps, Encoder } = await response.json();
-        state.output = `${Width}×${Height}, ${Fps} fps, ${Encoder === 'software' ? 'CPU' : Encoder.toUpperCase()}`;
+        const { Id, Width, Height, Fps, Encoder, BitrateKbps } = await response.json();
+        state.output = `${Width}×${Height}, ${Fps} fps, ${Encoder === 'software' ? 'CPU' : Encoder.toUpperCase()}, ${(BitrateKbps / 1000).toLocaleString(document.documentElement.lang || undefined)} Mbit/s`;
         Object.assign(state, {
             broadcastId: Id, recorder, queue: [], sequence: 0, retryAt: 0, phase: 'live',
             startedAt: Date.now(), connection: 'connecting', viewers: 0, onAir: false
@@ -577,6 +589,7 @@ export default function (view) {
 
         const saved = loadSettings();
         $('title').value = saved.title || '';
+        $('bitrate').value = saved.bitrate || '';
         $('noise').checked = !!saved.noise;
         $('echo').checked = !!saved.echo;
         renderQualities();
@@ -618,4 +631,6 @@ export default function (view) {
         });
     }
     on('title', 'change', saveSettings);
+    on('bitrate', 'input', renderUpload);
+    on('bitrate', 'change', saveSettings);
 }

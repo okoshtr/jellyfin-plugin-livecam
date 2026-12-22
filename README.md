@@ -36,7 +36,7 @@ Docker example:
 
 ```bash
 mkdir -p /path/to/config/plugins/LiveCam
-unzip LiveCam_0.2.0.0.zip -d /path/to/config/plugins/LiveCam
+unzip LiveCam_0.3.0.0.zip -d /path/to/config/plugins/LiveCam
 docker restart jellyfin
 ```
 
@@ -76,6 +76,10 @@ loopback on Linux). Leave noise suppression and echo cancellation off for music.
 | 1080p | 6.8 | 10 | 15 |
 | 1440p | 14 | 20 | 30 |
 | 4K | 27 | 40 | 60 |
+
+These are the automatic values. You can also set the video bitrate yourself (0.5 to 100 Mbit/s); the upload is
+then about 20 % higher than that. The output is H.264 with AAC audio. AV1 cannot be carried in the MPEG-TS stream
+Jellyfin reads from the plugin.
 
 The camera decides what is possible: LiveCam never upscales, and the page shows what the camera delivers.
 For OBS, set output resolution and FPS in *Settings → Video* before starting the virtual camera.

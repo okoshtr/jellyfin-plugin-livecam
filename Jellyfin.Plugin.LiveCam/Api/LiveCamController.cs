@@ -120,14 +120,14 @@ public class LiveCamController : ControllerBase
         var broadcast = await _manager.StartAsync(
             userId,
             title,
-            new EncoderSettings(inputFormat, request.HasAudio, width, height, preset.Bitrate(fps), fps, encoder)).ConfigureAwait(false);
+            new EncoderSettings(inputFormat, request.HasAudio, width, height, preset.Bitrate(fps, request.BitrateKbps), fps, encoder)).ConfigureAwait(false);
         if (broadcast is null)
         {
             return Conflict(new ErrorResponse("busy"));
         }
 
         var used = broadcast.Settings;
-        return new StartResponse(broadcast.Id, used.Width, used.Height, used.Fps, used.Encoder);
+        return new StartResponse(broadcast.Id, used.Width, used.Height, used.Fps, used.Encoder, used.VideoBitrate / 1000);
     }
 
     /// <summary>

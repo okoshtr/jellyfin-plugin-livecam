@@ -10,9 +10,9 @@ public static class FfmpegArguments
 {
     internal static string[] CodecArguments(string encoder) => encoder switch
     {
-        VideoEncoders.Nvenc => ["-c:v", "h264_nvenc", "-preset", "p4", "-tune", "ll", "-rc", "cbr", "-profile:v", "high", "-bf", "0"],
-        VideoEncoders.Qsv => ["-c:v", "h264_qsv", "-preset", "veryfast", "-profile:v", "high", "-bf", "0"],
-        VideoEncoders.Amf => ["-c:v", "h264_amf", "-usage", "transcoding", "-quality", "speed", "-rc", "cbr", "-bf", "0"],
+        VideoEncoders.Nvenc => ["-c:v", "h264_nvenc", "-preset", "p5", "-tune", "ll", "-rc", "cbr", "-profile:v", "high", "-bf", "0"],
+        VideoEncoders.Qsv => ["-c:v", "h264_qsv", "-preset", "medium", "-profile:v", "high", "-bf", "0"],
+        VideoEncoders.Amf => ["-c:v", "h264_amf", "-usage", "transcoding", "-quality", "quality", "-rc", "cbr", "-bf", "0"],
         _ => ["-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency", "-profile:v", "high", "-sc_threshold", "0"]
     };
 
