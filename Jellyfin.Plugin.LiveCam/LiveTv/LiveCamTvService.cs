@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Jellyfin.Plugin.LiveCam.Broadcasting;
+using Jellyfin.Plugin.LiveCam.Recording;
 using MediaBrowser.Controller;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.LiveTv;
@@ -16,20 +17,23 @@ namespace Jellyfin.Plugin.LiveCam.LiveTv;
 /// <summary>
 /// The Live TV service offering the single LiveCam channel while a broadcast is running.
 /// </summary>
-public class LiveCamTvService : ILiveTvService, ISupportsDirectStreamProvider
+public class LiveCamTvService : ILiveTvService, ISupportsDirectStreamProvider, ISupportsNewTimerIds
 {
     private readonly BroadcastManager _manager;
     private readonly IServerApplicationHost _appHost;
+    private readonly RecordingService _recordings;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="LiveCamTvService"/> class.
     /// </summary>
     /// <param name="manager">The broadcast manager.</param>
     /// <param name="appHost">The application host.</param>
-    public LiveCamTvService(BroadcastManager manager, IServerApplicationHost appHost)
+    /// <param name="recordings">The recorder.</param>
+    public LiveCamTvService(BroadcastManager manager, IServerApplicationHost appHost, RecordingService recordings)
     {
         _manager = manager;
         _appHost = appHost;
+        _recordings = recordings;
     }
 
     private Broadcast? Live => _manager.Current is { } b && b.Buffer.HasKeyFrame ? b : null;
@@ -88,7 +92,7 @@ public class LiveCamTvService : ILiveTvService, ISupportsDirectStreamProvider
 
     /// <inheritdoc />
     public Task<IEnumerable<TimerInfo>> GetTimersAsync(CancellationToken cancellationToken)
-        => Task.FromResult<IEnumerable<TimerInfo>>([]);
+        => Task.FromResult<IEnumerable<TimerInfo>>(_recordings.GetTimers());
 
     /// <inheritdoc />
     public Task<IEnumerable<SeriesTimerInfo>> GetSeriesTimersAsync(CancellationToken cancellationToken)
@@ -99,23 +103,37 @@ public class LiveCamTvService : ILiveTvService, ISupportsDirectStreamProvider
         => Task.FromResult(new SeriesTimerInfo());
 
     /// <inheritdoc />
+    public Task<string> CreateTimer(TimerInfo info, CancellationToken cancellationToken)
+    {
+        var broadcast = Live ?? throw new FileNotFoundException("LiveCam is not broadcasting.");
+        return Task.FromResult(_recordings.Start(info, broadcast));
+    }
+
+    /// <inheritdoc />
     public Task CreateTimerAsync(TimerInfo info, CancellationToken cancellationToken)
-        => throw new NotSupportedException("LiveCam does not support recordings.");
+        => CreateTimer(info, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<string> CreateSeriesTimer(SeriesTimerInfo info, CancellationToken cancellationToken)
+        => throw new NotSupportedException("LiveCam does not support series recordings.");
 
     /// <inheritdoc />
     public Task CreateSeriesTimerAsync(SeriesTimerInfo info, CancellationToken cancellationToken)
-        => throw new NotSupportedException("LiveCam does not support recordings.");
+        => throw new NotSupportedException("LiveCam does not support series recordings.");
 
     /// <inheritdoc />
-    public Task UpdateTimerAsync(TimerInfo updatedTimer, CancellationToken cancellationToken)
-        => throw new NotSupportedException("LiveCam does not support recordings.");
+    public Task UpdateTimerAsync(TimerInfo updatedTimer, CancellationToken cancellationToken) => Task.CompletedTask;
 
     /// <inheritdoc />
     public Task UpdateSeriesTimerAsync(SeriesTimerInfo info, CancellationToken cancellationToken)
-        => throw new NotSupportedException("LiveCam does not support recordings.");
+        => throw new NotSupportedException("LiveCam does not support series recordings.");
 
     /// <inheritdoc />
-    public Task CancelTimerAsync(string timerId, CancellationToken cancellationToken) => Task.CompletedTask;
+    public Task CancelTimerAsync(string timerId, CancellationToken cancellationToken)
+    {
+        _recordings.Stop(timerId);
+        return Task.CompletedTask;
+    }
 
     /// <inheritdoc />
     public Task CancelSeriesTimerAsync(string timerId, CancellationToken cancellationToken) => Task.CompletedTask;

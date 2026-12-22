@@ -130,6 +130,11 @@ public sealed class BroadcastManager : IAsyncDisposable
                 {
                     // Idempotent; also restores the channel if a guide refresh raced with the start.
                     await _publisher.PublishAsync(broadcast).ConfigureAwait(false);
+                    if (broadcast.Announcement is { } announcement)
+                    {
+                        broadcast.Announcement = null;
+                        await _publisher.AnnounceAsync(announcement, broadcast.OwnerId).ConfigureAwait(false);
+                    }
                 }
             }
             finally

@@ -7,6 +7,8 @@ using System.Threading.Tasks;
 using Jellyfin.Data;
 using Jellyfin.Database.Implementations.Enums;
 using Jellyfin.Plugin.LiveCam.Broadcasting;
+using Jellyfin.Plugin.LiveCam.LiveTv;
+using Jellyfin.Plugin.LiveCam.Recording;
 using MediaBrowser.Controller.Library;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
@@ -28,21 +30,26 @@ public class LiveCamController : ControllerBase
 
     private readonly BroadcastManager _manager;
     private readonly IUserManager _userManager;
+    private readonly RecordingService _recordings;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="LiveCamController"/> class.
     /// </summary>
     /// <param name="manager">The broadcast manager.</param>
     /// <param name="userManager">The user manager.</param>
-    public LiveCamController(BroadcastManager manager, IUserManager userManager)
+    /// <param name="recordings">The recorder.</param>
+    public LiveCamController(BroadcastManager manager, IUserManager userManager, RecordingService recordings)
     {
         _manager = manager;
         _userManager = userManager;
+        _recordings = recordings;
     }
 
     private static int MaxQuality => Plugin.Instance?.Configuration.MaxResolution ?? 2160;
 
     private static int MaxFps => Plugin.Instance?.Configuration.MaxFps ?? 120;
+
+    private static bool RecordingAllowed => Plugin.Instance?.Configuration.AllowRecording ?? false;
 
     /// <summary>
     /// Gets the broadcast state.
@@ -59,7 +66,7 @@ public class LiveCamController : ControllerBase
         var broadcast = _manager.Current;
         if (broadcast is null)
         {
-            return new StatusResponse(false, false, false, false, null, null, 0, MaxQuality, MaxFps);
+            return new StatusResponse(false, false, false, false, null, null, 0, MaxQuality, MaxFps, RecordingAllowed, _recordings.IsRecording);
         }
 
         var mine = broadcast.OwnerId == userId;
@@ -72,7 +79,9 @@ public class LiveCamController : ControllerBase
             broadcast.StartedUtc,
             _manager.Viewers,
             MaxQuality,
-            MaxFps);
+            MaxFps,
+            RecordingAllowed,
+            _recordings.IsRecording);
     }
 
     /// <summary>
@@ -124,6 +133,14 @@ public class LiveCamController : ControllerBase
         if (broadcast is null)
         {
             return Conflict(new ErrorResponse("busy"));
+        }
+
+        if (request.Notify)
+        {
+            var name = title.Length > 0 ? title : ChannelDefinition.ChannelName;
+            broadcast.Announcement = (request.Language ?? string.Empty).StartsWith("de", StringComparison.OrdinalIgnoreCase)
+                ? name + " ist jetzt live unter Live-TV."
+                : name + " is live now under Live TV.";
         }
 
         var used = broadcast.Settings;

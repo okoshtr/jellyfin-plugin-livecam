@@ -5,11 +5,15 @@ pick camera and microphone, press **Go live**, and your users find the stream un
 normal Jellyfin app. Press **End broadcast** and it is gone.
 
 No extra streaming server, no open ports, no M3U files, no restart to go live. The plugin uses the ffmpeg
-that ships with Jellyfin. "LiveCam" is a working title. The interface is available in English and German.
+that ships with Jellyfin. The interface is available in English and German.
+
+> This plugin was written by an AI coding assistant (Claude) under the direction of the repository owner. It is
+> not affiliated with or endorsed by the Jellyfin project. Use it at your own risk.
 
 > [!IMPORTANT]
 > **Everyone with Live TV access on your server can watch a running broadcast.** To restrict this, turn
-> off "Allow Live TV access" for individual users in their Jellyfin profile.
+> off "Allow Live TV access" for individual users in their Jellyfin profile. If you allow recording, users
+> with recording rights can also keep a copy.
 
 ## Requirements
 
@@ -36,7 +40,7 @@ Docker example:
 
 ```bash
 mkdir -p /path/to/config/plugins/LiveCam
-unzip LiveCam_0.3.0.0.zip -d /path/to/config/plugins/LiveCam
+unzip LiveCam_0.4.0.0.zip -d /path/to/config/plugins/LiveCam
 docker restart jellyfin
 ```
 
@@ -56,12 +60,30 @@ exists. Pushing a tag `v<version>` matching `build.yaml` runs the release workfl
 
 ## Broadcasting
 
-1. Open the dashboard menu and choose **LiveCam**.
+1. Open the dashboard menu and choose **LiveCam**. Broadcasters who are not administrators open
+   `https://your-server/LiveCam/App` instead (see below).
 2. Press **Turn camera on**, choose camera, microphone, title and quality. The camera never starts by itself.
-3. Press **Go live**. The channel appears a few seconds later.
+3. Press **Go live**. The channel appears a few seconds later. With "Tell active users that I am live",
+   other users who are active in a client that can show messages get a short note.
 4. You may leave the page and use Jellyfin; a red **LIVE** button stays visible and leads back.
    Closing the tab ends the broadcast.
 5. Press **End broadcast**. Camera and microphone are released, viewers' playback stops.
+
+### Broadcasters who are not administrators
+
+Select them under *Settings → Who may broadcast*. Jellyfin shows plugin pages to administrators only, so send
+them the link `https://your-server/LiveCam/App` (with your base URL, if you use one; the settings page shows
+the exact link). They must be signed in to Jellyfin in the same browser with "Remember me".
+
+### Recording
+
+Off by default. Turn on *Allow viewers to record broadcasts* in the settings. The normal record button then
+works for users who have **Allow Live TV recording management** in their Jellyfin profile (the dashboard's
+user settings). Press it again to stop; ending the broadcast stops it too. Files are written to
+`livetv/recordings/<name and time>/` in Jellyfin's data folder (or your configured recording path), appear in
+the *Recordings* library and stay until someone deletes them. One hour takes about 2.3 GB at 5 Mbit/s.
+Recording stops when less than 2 GB of disk space is left. Recordings start at the moment the button is
+pressed; series and scheduled recordings are not supported.
 
 ### OBS
 
@@ -104,11 +126,9 @@ plugin pages to administrators only, so non-administrators have **no broadcast p
   wait in the browser, the broadcast ends.
 * Stopping takes a few seconds while viewers' players close; then the channel disappears.
 * The plugin keeps the last few seconds of the stream in memory only (8 to 160 MB, depending on quality) and writes no video
-  to disk. Jellyfin itself writes HLS segments for each viewer into its transcode folder and never deletes
+  to disk unless someone records. Jellyfin itself writes HLS segments for each viewer into its transcode folder and never deletes
   them for live streams; LiveCam deletes those of its own channel after 10 minutes, so a viewer cannot
   rewind further than that.
-* No recording. The record button is rejected for this channel. A user with Live TV management rights can
-  still force a recording through Jellyfin's API.
 * Live TV appears in the menu as soon as the plugin is installed, also while nothing is broadcast.
 * The server re-encodes the browser's video to H.264/AAC, about 0.3 (720p, calm picture) to 1.1 (1080p,
   busy picture, 30 fps) CPU cores on a 2.1 GHz Xeon with the CPU encoder.
@@ -128,6 +148,7 @@ your other tuners are not refreshed.
 ./build.sh                         # build and unit tests in the .NET SDK container
 ./e2e/setup.sh                     # throw-away Jellyfin with the plugin on port 8096
 node e2e/tests.js                  # mandatory browser tests (needs Node, Playwright, Chromium)
+node e2e/features.js                # recording, "I am live" message, /LiveCam/App
 node e2e/tuner.js                  # existing M3U tuner and uninstall (fresh setup)
 xvfb-run -a node e2e/soak.js 60    # long run with the broadcaster in a background tab (needs Google Chrome)
 ```

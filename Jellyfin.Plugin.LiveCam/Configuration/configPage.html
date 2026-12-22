@@ -14,6 +14,12 @@
                     <div class="fieldDescription" data-id="imageState"></div>
                     <button is="emby-button" type="button" class="raised" data-id="resetImage" data-t="resetImage"></button>
                 </div>
+                <label class="checkboxContainer">
+                    <input is="emby-checkbox" type="checkbox" data-id="allowRecording" />
+                    <span data-t="allowRecording"></span>
+                </label>
+                <div class="fieldDescription" data-t="recordingHint"></div>
+                <div class="fieldDescription"><span data-t="appHint"></span> <a data-id="appLink" target="_blank" rel="noopener"></a></div>
                 <div class="selectContainer">
                     <select is="emby-select" data-id="maxHeight" data-t-label="maxQuality">
                         <option value="480">480p</option>

@@ -14,4 +14,6 @@ namespace Jellyfin.Plugin.LiveCam.Api;
 /// <param name="Viewers">How many sessions are playing the channel.</param>
 /// <param name="MaxQuality">The highest allowed resolution.</param>
 /// <param name="MaxFps">The highest allowed frame rate.</param>
-public record StatusResponse(bool Live, bool OnAir, bool Mine, bool CanStop, string? BroadcastId, DateTime? StartedUtc, int Viewers, int MaxQuality, int MaxFps);
+/// <param name="RecordingAllowed">Whether users may record.</param>
+/// <param name="Recording">Whether a recording is running.</param>
+public record StatusResponse(bool Live, bool OnAir, bool Mine, bool CanStop, string? BroadcastId, DateTime? StartedUtc, int Viewers, int MaxQuality, int MaxFps, bool RecordingAllowed, bool Recording);

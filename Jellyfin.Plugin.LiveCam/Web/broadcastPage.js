@@ -20,7 +20,10 @@ const STRINGS = {
         noise: 'Noise suppression',
         echo: 'Echo cancellation and automatic gain',
         filterHint: 'Leave both off for music or audio that is already processed by OBS.',
-        privacy: 'Everyone on this server with Live TV access can watch your broadcast. Nothing is stored.',
+        privacy: 'Everyone on this server with Live TV access can watch your broadcast. Recording is turned off.',
+        privacyRecording: 'Everyone on this server with Live TV access can watch your broadcast. Users with recording rights may also record it; recordings stay on the server.',
+        recording: '⏺ Being recorded',
+        notify: 'Tell active users that I am live',
         obsHint: 'The OBS virtual camera carries no sound. Select a microphone or a virtual audio cable (for example VB-CABLE) as microphone.',
         silentHint: 'No sound is arriving from the selected microphone.',
         otherBroadcast: 'A broadcast is already running. Only one is possible at a time.',
@@ -66,7 +69,10 @@ const STRINGS = {
         noise: 'Rauschunterdrückung',
         echo: 'Echounterdrückung und automatische Lautstärke',
         filterHint: 'Für Musik oder bereits in OBS bearbeiteten Ton beides ausgeschaltet lassen.',
-        privacy: 'Alle Nutzer dieses Servers mit Live-TV-Zugriff können deiner Sendung zusehen. Es wird nichts gespeichert.',
+        privacy: 'Alle Nutzer dieses Servers mit Live-TV-Zugriff können deiner Sendung zusehen. Die Aufnahme ist abgeschaltet.',
+        privacyRecording: 'Alle Nutzer dieses Servers mit Live-TV-Zugriff können deiner Sendung zusehen. Nutzer mit Aufnahmerecht können sie auch aufzeichnen; Aufnahmen bleiben auf dem Server.',
+        recording: '⏺ Wird aufgenommen',
+        notify: 'Aktiven Nutzern Bescheid geben, dass ich live bin',
         obsHint: 'Die virtuelle Kamera von OBS überträgt keinen Ton. Wähle als Mikrofon ein Mikrofon oder ein virtuelles Audiokabel (z. B. VB-CABLE).',
         silentHint: 'Vom gewählten Mikrofon kommt kein Ton an.',
         otherBroadcast: 'Es läuft bereits eine Sendung. Gleichzeitig ist nur eine möglich.',
@@ -156,6 +162,8 @@ const state = {
     lastSoundAt: 0,
     view: null,
     output: '',
+    recording: false,
+    recordingAllowed: false,
     timer: 0,
     ticks: 0,
     badge: null
@@ -185,8 +193,10 @@ function render() {
     $('other').hidden = !otherRunning;
     $('stopOther').hidden = !state.remote?.canStop;
     $('status').hidden = state.phase !== 'live';
+    $('privacy').textContent = t(state.recordingAllowed ? 'privacyRecording' : 'privacy');
+    $('recording').hidden = !state.recording;
     $('meterBox').hidden = !state.stream?.getAudioTracks().length;
-    for (const id of ['camera', 'microphone', 'quality', 'fps', 'bitrate', 'noise', 'echo', 'title']) {
+    for (const id of ['camera', 'microphone', 'quality', 'fps', 'bitrate', 'notify', 'noise', 'echo', 'title']) {
         $(id).disabled = live;
     }
 
@@ -270,6 +280,7 @@ function saveSettings() {
         quality: $('quality').value,
         fps: $('fps').value,
         bitrate: $('bitrate').value,
+        notify: $('notify').checked,
         title: $('title').value,
         noise: $('noise').checked,
         echo: $('echo').checked
@@ -402,6 +413,8 @@ async function goLive() {
                 Quality: Number($('quality').value),
                 Fps: fps,
                 BitrateKbps: customKbps(),
+                Notify: $('notify').checked,
+                Language: document.documentElement.lang || navigator.language,
                 MimeType: recorder.mimeType || mimeType,
                 HasAudio: state.stream.getAudioTracks().length > 0,
                 Width: video.width || quality.width,
@@ -520,6 +533,8 @@ async function pollStatus() {
             maxFps: status.MaxFps
         };
         state.viewers = status.Viewers;
+        state.recording = status.Recording;
+        state.recordingAllowed = status.RecordingAllowed;
         state.onAir = status.OnAir;
         renderQualities();
     } catch {
@@ -576,7 +591,13 @@ export default function (view) {
         state.view = view;
         view.querySelectorAll('[data-t]').forEach(el => { el.textContent = t(el.dataset.t); });
         view.querySelectorAll('[data-t-label]').forEach(el => {
-            if (el.setLabel) el.setLabel(t(el.dataset.tLabel));
+            if (el.setLabel) {
+                el.setLabel(t(el.dataset.tLabel));
+            } else if (!el.labels.length) {
+                // Outside the Jellyfin web client, selects have no built-in label.
+                el.id = `lc-${el.dataset.id}`;
+                el.before(Object.assign(document.createElement('label'), { htmlFor: el.id, textContent: t(el.dataset.tLabel) }));
+            }
         });
         const insecure = !window.isSecureContext || !navigator.mediaDevices;
         const unsupported = !insecure && !window.MediaRecorder;
@@ -590,6 +611,7 @@ export default function (view) {
         const saved = loadSettings();
         $('title').value = saved.title || '';
         $('bitrate').value = saved.bitrate || '';
+        $('notify').checked = !!saved.notify;
         $('noise').checked = !!saved.noise;
         $('echo').checked = !!saved.echo;
         renderQualities();
@@ -631,6 +653,7 @@ export default function (view) {
         });
     }
     on('title', 'change', saveSettings);
+    on('notify', 'change', saveSettings);
     on('bitrate', 'input', renderUpload);
     on('bitrate', 'change', saveSettings);
 }

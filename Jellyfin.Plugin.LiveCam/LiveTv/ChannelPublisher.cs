@@ -2,7 +2,9 @@ using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Jellyfin.Data;
 using Jellyfin.Data.Enums;
+using Jellyfin.Database.Implementations.Enums;
 using Jellyfin.Plugin.LiveCam.Broadcasting;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Library;
@@ -104,6 +106,34 @@ public class ChannelPublisher : IChannelPublisher
             }
 
             _libraryManager.CreateItems([program], channel, CancellationToken.None);
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task AnnounceAsync(string text, Guid senderId)
+    {
+        var users = _services.GetRequiredService<IUserManager>();
+        var sessionManager = _services.GetRequiredService<ISessionManager>();
+        var sessions = sessionManager.Sessions
+            .Where(s => s.SupportsRemoteControl && s.UserId != senderId && s.UserId != Guid.Empty)
+            .Where(s => users.GetUserById(s.UserId)?.HasPermission(PermissionKind.EnableLiveTvAccess) ?? false)
+            .ToArray();
+        foreach (var session in sessions)
+        {
+            try
+            {
+                await sessionManager.SendMessageCommand(
+                    string.Empty,
+                    session.Id,
+                    new MessageCommand { Header = "LiveCam", Text = text, TimeoutMs = 10000 },
+                    CancellationToken.None).ConfigureAwait(false);
+            }
+#pragma warning disable CA1031 // A session that cannot be reached must not affect the broadcast.
+            catch (Exception ex)
+#pragma warning restore CA1031
+            {
+                _logger.LogDebug(ex, "Could not announce the LiveCam broadcast to a session");
+            }
         }
     }
 

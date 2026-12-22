@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>LiveCam</title>
+    <style>
+        :root { color-scheme: light dark; }
+        body { margin: 0; padding: 1em; font-family: system-ui, sans-serif; background: #f4f4f4; color: #111; }
+        h1 { font-weight: 400; }
+        select, input[type=text], input[type=number] { display: block; width: 100%; box-sizing: border-box; font: inherit; padding: .6em; margin: .3em 0; }
+        label { display: block; }
+        .selectContainer, .inputContainer { margin: 1em 0; }
+        .checkboxContainer { display: flex; gap: .6em; align-items: center; margin: .7em 0; }
+        .fieldDescription { font-size: .9em; opacity: .75; margin: .3em 0; }
+        button { display: block; font: inherit; border: 0; border-radius: .4em; padding: .6em 1em; background: #00a4dc; color: #fff; cursor: pointer; }
+        #lc-signin { max-width: 46em; margin: 2em auto; line-height: 1.6; }
+        @media (prefers-color-scheme: dark) { body { background: #101010; color: #eee; } }
+    </style>
+</head>
+<body>
+    <div id="lc-signin" hidden></div>
+    <div id="lc-root"></div>
+    <script type="module">
+        // Works with a base URL and with or without a trailing slash.
+        const base = location.pathname.replace(/\/LiveCam\/App\/?$/i, '');
+        const { start } = await import(`${base}/LiveCam/App/app.js`);
+        start(base);
+    </script>
+</body>
+</html>

@@ -11,6 +11,9 @@ const STRINGS = {
         defaultImage: 'The built-in image is used.',
         imageTooLarge: 'The image is larger than 2 MB.',
         resetImage: 'Use built-in image',
+        allowRecording: 'Allow viewers to record broadcasts',
+        recordingHint: 'The record button then works for users who have "Allow Live TV recording management" in their profile. Recordings are stored in the Jellyfin recordings folder until someone deletes them.',
+        appHint: 'Broadcast page for broadcasters who are not administrators:',
         maxQuality: 'Maximum resolution',
         maxFps: 'Maximum frame rate',
         encoder: 'Video encoder',
@@ -30,6 +33,9 @@ const STRINGS = {
         defaultImage: 'Das mitgelieferte Bild wird verwendet.',
         imageTooLarge: 'Das Bild ist größer als 2 MB.',
         resetImage: 'Mitgeliefertes Bild verwenden',
+        allowRecording: 'Zuschauer dürfen Sendungen aufnehmen',
+        recordingHint: 'Der Aufnahmeknopf funktioniert dann für Nutzer, die in ihrem Profil „Live-TV-Aufnahmen verwalten“ dürfen. Aufnahmen bleiben im Aufnahmeordner von Jellyfin, bis sie jemand löscht.',
+        appHint: 'Sendeseite für Sender, die keine Administratoren sind:',
         maxQuality: 'Höchste Auflösung',
         maxFps: 'Höchste Bildrate',
         encoder: 'Video-Encoder',
@@ -75,6 +81,8 @@ export default function (view) {
         $('channelName').value = config.ChannelName;
         $('maxHeight').value = config.MaxResolution;
         $('maxFps').value = config.MaxFps;
+        $('allowRecording').checked = config.AllowRecording;
+        $('appLink').href = $('appLink').textContent = new URL(ApiClient.getUrl('LiveCam/App'), location.href).href;
         $('encoder').value = config.VideoEncoder;
         $('timeout').value = config.IdleTimeoutSeconds;
         image = config.ChannelImage || '';
@@ -120,6 +128,7 @@ export default function (view) {
         config.ChannelImage = image;
         config.MaxResolution = Number($('maxHeight').value);
         config.MaxFps = Number($('maxFps').value);
+        config.AllowRecording = $('allowRecording').checked;
         config.VideoEncoder = $('encoder').value;
         config.IdleTimeoutSeconds = Number($('timeout').value) || 30;
         config.BroadcasterUserIds = [...$('users').querySelectorAll('input:checked')].map(box => box.value);

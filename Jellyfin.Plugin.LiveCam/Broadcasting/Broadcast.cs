@@ -59,6 +59,11 @@ public sealed class Broadcast : IAsyncDisposable
         _encoder = encoderFactory.Start(settings, Buffer);
     }
 
+    /// <summary>
+    /// Gets or sets the message to send to active users once the channel is available.
+    /// </summary>
+    public string? Announcement { get; set; }
+
     /// <summary>Gets the random id, known only to the broadcaster.</summary>
     public string Id { get; }
 

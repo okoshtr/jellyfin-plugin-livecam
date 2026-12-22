@@ -52,6 +52,20 @@ public sealed class TsRingBuffer
     private long Start => Math.Max(0, _end - _buffer.Length);
 
     /// <summary>
+    /// Gets a value indicating whether the stream has ended.
+    /// </summary>
+    public bool IsCompleted
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _completed;
+            }
+        }
+    }
+
+    /// <summary>
     /// Appends stream data. The data does not need to be aligned to TS packets.
     /// </summary>
     /// <param name="data">The data.</param>

@@ -107,6 +107,8 @@ public class BroadcastTests
 
         public Task PublishAsync(Broadcast broadcast) => Task.CompletedTask;
 
+        public Task AnnounceAsync(string text, Guid senderId) => Task.CompletedTask;
+
         public int CountViewers() => 0;
 
         public Task RemoveAsync()

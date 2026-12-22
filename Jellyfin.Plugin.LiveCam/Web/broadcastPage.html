@@ -36,6 +36,7 @@
                         <span data-id="duration"></span>
                         <span data-id="viewers"></span>
                         <span data-id="format"></span>
+                        <span data-id="recording" data-t="recording" hidden></span>
                     </div>
                     <button is="emby-button" type="button" class="raised button-submit block lc-go" data-id="enable" data-t="enableCamera"></button>
                     <button is="emby-button" type="button" class="raised button-submit block lc-go" data-id="go" data-t="goLive" hidden></button>
@@ -69,6 +70,10 @@
                         <div class="fieldDescription" data-t="highHint"></div>
                     </div>
                     <label class="checkboxContainer">
+                        <input is="emby-checkbox" type="checkbox" data-id="notify" />
+                        <span data-t="notify"></span>
+                    </label>
+                    <label class="checkboxContainer">
                         <input is="emby-checkbox" type="checkbox" data-id="noise" />
                         <span data-t="noise"></span>
                     </label>
@@ -77,7 +82,7 @@
                         <span data-t="echo"></span>
                     </label>
                     <div class="fieldDescription" data-t="filterHint"></div>
-                    <div class="lc-note" data-t="privacy"></div>
+                    <div class="lc-note" data-id="privacy"></div>
                 </div>
             </div>
         </div>

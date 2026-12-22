@@ -17,6 +17,12 @@ public class StartRequest
     /// <summary>Gets or sets the wanted video bitrate in kbit/s, or 0 to choose automatically.</summary>
     public int BitrateKbps { get; set; }
 
+    /// <summary>Gets or sets a value indicating whether to tell active users about the broadcast.</summary>
+    public bool Notify { get; set; }
+
+    /// <summary>Gets or sets the broadcaster's language, used for that message.</summary>
+    public string Language { get; set; } = "en";
+
     /// <summary>Gets or sets the MediaRecorder mime type.</summary>
     public string MimeType { get; set; } = string.Empty;
 
