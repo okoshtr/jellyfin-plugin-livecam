@@ -86,6 +86,9 @@ async function playTuner(token) {
     assert.deepStrictEqual(await channels(admin), before);
     console.log('PASS existing tuner: channels, playback, recording and guide refresh unaffected');
 
+    // Let the recording end first: a restart would resume it and it would compete for the tuner stream.
+    await lib.waitUntil(async () => (await (await lib.call('/LiveTv/Timers', admin)).json()).Items.every(t => t.Status !== 'InProgress'), 60000, 'recording end');
+
     // Uninstall while live, then restart.
     await lib.goLive(sender);
     await lib.waitForChannel(admin);
@@ -105,4 +108,4 @@ async function playTuner(token) {
     console.log('PASS uninstall: channel gone, server starts cleanly, tuner still works');
     provider.close();
     process.exit(0);
-})().catch(e => { console.error('FAIL', e.message); process.exit(1); });
+})().catch(e => { console.error("FAIL", e.stack); process.exit(1); });

@@ -31,3 +31,17 @@ Work goes straight to `main` (owner's instruction for this new repository). No r
   quality.js PASS: 720p60, 720p120, 1080p60, 1440p30, 2160p30 with CPU encoder on 4 cores (latency 6.3 s, 4K 11.6 s).
 * Not tested: NVENC/QSV/AMF on real hardware (only the CPU fallback), 4K60/4K120.
 * Open: README/packaging done; catalog install and ZIP-in-fresh-container test, recording check by API, final report.
+
+## 0.4.0 (recording, go-live message, /LiveCam/App)
+
+* 0.3.0 added a selectable video bitrate.
+* Recording: Jellyfin's built-in recorder looks channels up under its own service name, so the plugin records
+  itself (ring buffer -> .ts in the recordings folder, one folder per recording, locked NFO so the title is not
+  sent to online databases). Off by default; needs the user's "Live TV recording management" permission.
+* Non-administrators broadcast from /LiveCam/App (static page, uses the web client's sign-in).
+* Test results: 30 unit tests; tests.js 14/14 (viewer ~16 s behind 20 s after a 10 s outage), tuner.js, quality.js,
+  features.js (6/6) PASS; install from a local plugin repository PASS.
+* Not tested: hardware encoders on real hardware, 4K60/4K120, /LiveCam/App on real phones, recording on Windows.
+* Open for release day (needs the owner's consent): make repository public, push tag v0.4.0.0 (release workflow
+  never ran yet).
+* Not implemented: streaming directly from OBS.
