@@ -40,7 +40,7 @@ Docker example:
 
 ```bash
 mkdir -p /path/to/config/plugins/LiveCam
-unzip LiveCam_0.4.1.0.zip -d /path/to/config/plugins/LiveCam
+unzip LiveCam_0.4.2.0.zip -d /path/to/config/plugins/LiveCam
 docker restart jellyfin
 ```
 

@@ -4,6 +4,7 @@
 const STRINGS = {
     en: {
         cameraOff: 'The camera is off. Nothing is recorded or sent.',
+        settings: 'Plugin settings',
         enableCamera: 'Turn camera on',
         goLive: 'Go live',
         stop: 'End broadcast',
@@ -55,6 +56,7 @@ const STRINGS = {
     },
     de: {
         cameraOff: 'Die Kamera ist aus. Es wird nichts aufgenommen oder gesendet.',
+        settings: 'Plugin-Einstellungen',
         enableCamera: 'Kamera einschalten',
         goLive: 'Live gehen',
         stop: 'Beenden',
@@ -624,6 +626,7 @@ export default function (view) {
                 el.before(Object.assign(document.createElement('label'), { htmlFor: el.id, textContent: t(el.dataset.tLabel) }));
             }
         });
+        $('settings').hidden = !!view.closest('#lc-root');
         const insecure = !window.isSecureContext || !navigator.mediaDevices;
         const unsupported = !insecure && !window.MediaRecorder;
         if (insecure || unsupported) {
