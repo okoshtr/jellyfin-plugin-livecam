@@ -6,6 +6,15 @@
     "overview": "Stream your webcam from the browser as a Live TV channel",
     "owner": "okoshtr",
     "category": "LiveTV",
-    "versions": []
+    "versions": [
+      {
+        "version": "0.4.0.0",
+        "changelog": "Recording by viewers, \"I am live\" message, broadcast page for non-administrators.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/okoshtr/jellyfin-plugin-livecam/releases/download/v0.4.0.0/LiveCam_0.4.0.0.zip",
+        "checksum": "73e039d8c74cc87aa98f0d7352727020",
+        "timestamp": "2026-12-27T14:44:22Z"
+      }
+    ]
   }
 ]
