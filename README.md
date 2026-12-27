@@ -21,7 +21,7 @@ that ships with Jellyfin. The interface is available in English and German.
 * **HTTPS** (or `localhost`) for the broadcaster. Browsers do not give web pages the camera over plain
   `http://192.168.x.x:8096`. Use a reverse proxy with a certificate, or broadcast from a browser on the
   server itself via `http://localhost:8096`. Viewers are not affected.
-* A current Chrome, Edge, Firefox or Safari for broadcasting. Only Chrome is tested.
+* A current Chrome, Edge, Firefox or Safari for broadcasting. Chrome and Firefox are tested.
 * Administrator account for broadcasting (see [Settings](#settings)).
 
 ## Install
@@ -40,7 +40,7 @@ Docker example:
 
 ```bash
 mkdir -p /path/to/config/plugins/LiveCam
-unzip LiveCam_0.4.0.0.zip -d /path/to/config/plugins/LiveCam
+unzip LiveCam_0.4.1.0.zip -d /path/to/config/plugins/LiveCam
 docker restart jellyfin
 ```
 

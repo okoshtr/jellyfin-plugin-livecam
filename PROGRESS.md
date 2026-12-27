@@ -45,3 +45,12 @@ Work goes straight to `main` (owner's instruction for this new repository). No r
 * Open for release day (needs the owner's consent): make repository public, push tag v0.4.0.0 (release workflow
   never ran yet).
 * Not implemented: streaming directly from OBS.
+
+## 0.4.1
+
+* Firefox recorded nothing when an audio codec was named and the stream had no audio track; codecs now follow the
+  tracks, and a broadcast without any recorded data ends after 10 s with a message.
+* A microphone that failed to open was stored as "no microphone"; now only an explicit choice is stored, and the
+  failure is shown.
+* Tested in Firefox 1.63 (Playwright): with microphone (viewer plays), without microphone. tests.js and
+  features.js PASS in Chromium.

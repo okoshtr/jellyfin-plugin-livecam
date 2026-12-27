@@ -25,6 +25,7 @@ const STRINGS = {
         recording: '⏺ Being recorded',
         notify: 'Tell active users that I am live',
         obsHint: 'The OBS virtual camera carries no sound. Select a microphone or a virtual audio cable (for example VB-CABLE) as microphone.',
+        micFailed: 'The microphone could not be opened ({0}), so there is no sound. Allow the microphone for this site in the browser and check the privacy settings of the operating system.',
         silentHint: 'No sound is arriving from the selected microphone.',
         otherBroadcast: 'A broadcast is already running. Only one is possible at a time.',
         stopOther: 'End that broadcast',
@@ -49,7 +50,8 @@ const STRINGS = {
         errEnded: 'The server ended the broadcast (connection lost for too long or server restarted). You can go live again.',
         errBacklog: 'The connection or the server is too slow, or the connection was down for too long. Try a lower resolution or frame rate, or a graphics card encoder.',
         errCamera: 'The camera stopped delivering video. The broadcast was ended.',
-        errRecorder: 'Recording failed. The broadcast was ended.'
+        errRecorder: 'Recording failed. The broadcast was ended.',
+        errNoData: 'This browser delivered no video. The broadcast was ended. Try another microphone, resolution or browser.'
     },
     de: {
         cameraOff: 'Die Kamera ist aus. Es wird nichts aufgenommen oder gesendet.',
@@ -74,6 +76,7 @@ const STRINGS = {
         recording: '⏺ Wird aufgenommen',
         notify: 'Aktiven Nutzern Bescheid geben, dass ich live bin',
         obsHint: 'Die virtuelle Kamera von OBS überträgt keinen Ton. Wähle als Mikrofon ein Mikrofon oder ein virtuelles Audiokabel (z. B. VB-CABLE).',
+        micFailed: 'Das Mikrofon ließ sich nicht öffnen ({0}), deshalb gibt es keinen Ton. Erlaube das Mikrofon für diese Seite im Browser und prüfe die Datenschutzeinstellungen des Betriebssystems.',
         silentHint: 'Vom gewählten Mikrofon kommt kein Ton an.',
         otherBroadcast: 'Es läuft bereits eine Sendung. Gleichzeitig ist nur eine möglich.',
         stopOther: 'Diese Sendung beenden',
@@ -98,7 +101,8 @@ const STRINGS = {
         errEnded: 'Der Server hat die Sendung beendet (Verbindung zu lange unterbrochen oder Server neu gestartet). Du kannst erneut live gehen.',
         errBacklog: 'Verbindung oder Server sind zu langsam, oder die Verbindung war zu lange weg. Versuche eine niedrigere Auflösung oder Bildrate oder einen Grafikkarten-Encoder.',
         errCamera: 'Die Kamera liefert kein Bild mehr. Die Sendung wurde beendet.',
-        errRecorder: 'Die Aufnahme ist fehlgeschlagen. Die Sendung wurde beendet.'
+        errRecorder: 'Die Aufnahme ist fehlgeschlagen. Die Sendung wurde beendet.',
+        errNoData: 'Dieser Browser hat kein Video geliefert. Die Sendung wurde beendet. Versuche ein anderes Mikrofon, eine andere Auflösung oder einen anderen Browser.'
     }
 };
 
@@ -122,6 +126,7 @@ const MIME_TYPES = [
 ];
 const CHUNK_BYTES = 900 * 1024; // stays below common reverse proxy body limits
 const MAX_BACKLOG_MS = 45000;
+const NO_DATA_MS = 10000;
 const STORE_KEY = 'livecam-settings';
 
 function t(key, value) {
@@ -135,6 +140,12 @@ function loadSettings() {
     } catch {
         return {};
     }
+}
+
+// The microphone the user picked. Older versions also stored "none" when a microphone
+// merely failed to open, so that value is not taken over from them.
+function chosenMicrophone(settings) {
+    return settings.mic ?? (settings.microphone === 'none' ? undefined : settings.microphone);
 }
 
 function api(path, options = {}) {
@@ -157,6 +168,7 @@ const state = {
     onAir: false,
     remote: null, // last status answer
     message: '',
+    micError: '',
     audioContext: null,
     analyser: null,
     lastSoundAt: 0,
@@ -204,6 +216,8 @@ function render() {
     const delivered = video?.getSettings();
     $('capture').textContent = delivered?.width
         ? t('capture', `${delivered.width}×${delivered.height}, ${Math.round(delivered.frameRate || 0)} fps`) : '';
+    $('micError').hidden = !(state.stream && state.micError);
+    $('micError').textContent = t('micFailed', state.micError);
     $('obsHint').hidden = !(video && /obs/i.test(video.label));
     const audio = state.stream?.getAudioTracks()[0];
     $('silentHint').hidden = !(audio && performance.now() - state.lastSoundAt > 5000);
@@ -251,7 +265,10 @@ async function refreshDevices() {
     const list = (kind, fallback) => devices.filter(d => d.kind === kind && d.deviceId)
         .map((d, i) => [d.deviceId, d.label || `${fallback} ${i + 1}`]);
     fillSelect($('camera'), list('videoinput', t('camera')), saved.camera);
-    fillSelect($('microphone'), [...list('audioinput', t('microphone')), ['none', t('noMicrophone')]], saved.microphone);
+    const current = state.stream
+        ? state.stream.getAudioTracks()[0]?.getSettings().deviceId ?? 'none'
+        : chosenMicrophone(saved);
+    fillSelect($('microphone'), [...list('audioinput', t('microphone')), ['none', t('noMicrophone')]], current);
 }
 
 // The wanted output bitrate in kbit/s, or 0 for automatic.
@@ -271,12 +288,12 @@ function renderUpload() {
     $('upload').textContent = t('upload', megabits.toLocaleString(document.documentElement.lang || undefined));
 }
 
-function saveSettings() {
+function saveSettings(changed) {
     const saved = loadSettings();
     const pick = id => $(id).value || saved[id];
     localStorage.setItem(STORE_KEY, JSON.stringify({
         camera: pick('camera'),
-        microphone: pick('microphone'),
+        mic: changed === 'microphone' ? $('microphone').value : chosenMicrophone(saved),
         quality: $('quality').value,
         fps: $('fps').value,
         bitrate: $('bitrate').value,
@@ -308,20 +325,23 @@ async function openMedia() {
         frameRate: { ideal: Number($('fps').value) },
         ...(settings.camera && { deviceId: { ideal: settings.camera } })
     };
-    const audio = settings.microphone === 'none' ? false : {
+    const microphone = chosenMicrophone(settings);
+    const audio = microphone === 'none' ? false : {
         noiseSuppression: $('noise').checked,
         echoCancellation: $('echo').checked,
         autoGainControl: $('echo').checked,
-        ...(settings.microphone && { deviceId: { ideal: settings.microphone } })
+        ...(microphone && { deviceId: { ideal: microphone } })
     };
 
     releaseMedia();
     let stream;
+    state.micError = '';
     try {
         stream = await navigator.mediaDevices.getUserMedia({ video, audio });
     } catch (error) {
         if (!audio) throw error;
-        // No usable microphone: continue without sound rather than not at all.
+        // No usable microphone: continue without sound rather than not at all, but say so.
+        state.micError = error.name;
         stream = await navigator.mediaDevices.getUserMedia({ video, audio: false });
     }
 
@@ -344,9 +364,6 @@ async function openMedia() {
     });
     startMeter(stream);
     await refreshDevices();
-    if (!stream.getAudioTracks().length) {
-        $('microphone').value = 'none';
-    }
 }
 
 async function enableCamera() {
@@ -396,7 +413,10 @@ async function goLive() {
     const fps = Math.min(Number($('fps').value), Math.round(video.frameRate || 30));
     // Large pictures need the browser's H.264 encoder, which is usually hardware accelerated.
     const large = Number($('quality').value) * fps > 1080 * 30;
-    const types = large ? [...MIME_TYPES].sort((a, b) => b.includes('h264') - a.includes('h264')) : MIME_TYPES;
+    const preferred = large ? [...MIME_TYPES].sort((a, b) => b.includes('h264') - a.includes('h264')) : MIME_TYPES;
+    // Firefox records nothing at all if an audio codec is named but there is no audio track.
+    const hasAudio = state.stream.getAudioTracks().length > 0;
+    const types = hasAudio ? preferred : preferred.map(type => type.replace(/,(opus|mp4a[\d.]*)$/, ''));
     const mimeType = types.find(type => MediaRecorder.isTypeSupported(type)) || '';
     try {
         const recorder = new MediaRecorder(state.stream, {
@@ -416,7 +436,7 @@ async function goLive() {
                 Notify: $('notify').checked,
                 Language: document.documentElement.lang || navigator.language,
                 MimeType: recorder.mimeType || mimeType,
-                HasAudio: state.stream.getAudioTracks().length > 0,
+                HasAudio: hasAudio,
                 Width: video.width || quality.width,
                 Height: video.height || quality.height
             })
@@ -431,8 +451,13 @@ async function goLive() {
             broadcastId: Id, recorder, queue: [], sequence: 0, retryAt: 0, phase: 'live',
             startedAt: Date.now(), connection: 'connecting', viewers: 0, onAir: false
         });
+        let delivered = false;
+        setTimeout(() => {
+            if (!delivered && state.recorder === recorder) end(t('errNoData'));
+        }, NO_DATA_MS);
         recorder.ondataavailable = event => {
             if (state.recorder !== recorder) return;
+            delivered ||= event.data.size > 0;
             for (let at = 0; at < event.data.size; at += CHUNK_BYTES) {
                 state.queue.push({ data: event.data.slice(at, at + CHUNK_BYTES), at: performance.now() });
             }
@@ -647,13 +672,13 @@ export default function (view) {
     });
     for (const id of ['camera', 'microphone', 'quality', 'fps', 'noise', 'echo']) {
         on(id, 'change', () => {
-            saveSettings();
+            saveSettings(id);
             renderUpload();
             if (state.phase === 'preview') enableCamera();
         });
     }
-    on('title', 'change', saveSettings);
-    on('notify', 'change', saveSettings);
+    on('title', 'change', () => saveSettings());
+    on('notify', 'change', () => saveSettings());
     on('bitrate', 'input', renderUpload);
-    on('bitrate', 'change', saveSettings);
+    on('bitrate', 'change', () => saveSettings());
 }
