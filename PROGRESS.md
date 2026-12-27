@@ -54,3 +54,4 @@ Work goes straight to `main` (owner's instruction for this new repository). No r
   failure is shown.
 * Tested in Firefox 1.63 (Playwright): with microphone (viewer plays), without microphone. tests.js and
   features.js PASS in Chromium.
+* 0.4.2: link from the broadcast page to the settings. Quick Sync confirmed by the owner on an Arc A380 (Windows).

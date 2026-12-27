@@ -107,7 +107,7 @@ The camera decides what is possible: LiveCam never upscales, and the page shows 
 For OBS, set output resolution and FPS in *Settings → Video* before starting the virtual camera.
 
 Above 1080p30, choose a graphics card encoder in the settings (NVENC, Quick Sync or AMF). If it does not
-work, the CPU is used. **The graphics card encoders have not been tested on real hardware yet.** 4K at
+work, the CPU is used. **Quick Sync has been tested on an Intel Arc A380 under Windows; NVENC and AMF have not been tested on real hardware.** 4K at
 120 fps exceeds what most viewer devices can decode as H.264; Jellyfin then transcodes, which costs more
 server power.
 
