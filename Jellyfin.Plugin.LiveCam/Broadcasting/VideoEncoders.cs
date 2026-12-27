@@ -10,6 +10,9 @@ public static class VideoEncoders
     /// <summary>The first graphics card encoder that works, otherwise the processor.</summary>
     public const string Auto = "auto";
 
+    /// <summary>No encoding: the incoming H.264 picture is passed on unchanged.</summary>
+    public const string Copy = "copy";
+
     /// <summary>libx264 on the processor.</summary>
     public const string Software = "software";
 

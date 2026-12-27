@@ -16,6 +16,11 @@ const STRINGS = {
         appHint: 'Broadcast page for broadcasters who are not administrators:',
         maxQuality: 'Maximum resolution',
         maxFps: 'Maximum frame rate',
+        obs: 'Allow sending directly from OBS',
+        obsHint: 'OBS then broadcasts without this website, without a virtual camera and without a virtual audio cable. Anyone who knows the address below can broadcast, so keep it to yourself. Press Save after changes.',
+        obsUrl: 'Address for OBS (contains the secret key)',
+        obsSteps: 'In OBS: Settings → Output → Output Mode “Advanced” → tab “Recording”.\nType: Custom Output (FFmpeg)\nFFmpeg Output Type: Output to URL\nFile path or URL: the address above\nContainer Format: mpegts\nMuxer Settings: method=POST chunked_post=1 auth_type=basic\nVideo Encoder: an H.264 encoder (libx264, h264_qsv, h264_nvenc or h264_amf)\nKeyframe interval: twice the frame rate (60 at 30 fps)\nAudio Encoder: aac\n“Start Recording” starts the broadcast, “Stop Recording” ends it.',
+        obsNewKey: 'New key (the old address stops working)',
         encoder: 'Video encoder',
         encoderAuto: 'Automatic (graphics card if possible)',
         encoderHint: 'Automatic tries NVIDIA, Intel and AMD in this order. If a graphics card does not work, the CPU is used; the broadcast page shows which one is active.',
@@ -39,6 +44,11 @@ const STRINGS = {
         appHint: 'Sendeseite für Sender, die keine Administratoren sind:',
         maxQuality: 'Höchste Auflösung',
         maxFps: 'Höchste Bildrate',
+        obs: 'Senden direkt aus OBS erlauben',
+        obsHint: 'OBS sendet dann ohne diese Webseite, ohne virtuelle Kamera und ohne virtuelles Audiokabel. Wer die Adresse unten kennt, kann senden, also behalte sie für dich. Nach Änderungen auf Speichern drücken.',
+        obsUrl: 'Adresse für OBS (enthält den geheimen Schlüssel)',
+        obsSteps: 'In OBS: Einstellungen → Ausgabe → Ausgabemodus „Erweitert“ → Reiter „Aufnahme“.\nTyp: Benutzerdefinierte Ausgabe (FFmpeg)\nFFmpeg-Ausgabetyp: Ausgabe an URL\nDateipfad oder URL: die Adresse oben\nContainerformat: mpegts\nMuxer-Einstellungen: method=POST chunked_post=1 auth_type=basic\nVideo-Encoder: ein H.264-Encoder (libx264, h264_qsv, h264_nvenc oder h264_amf)\nKeyframe-Intervall: doppelte Bildrate (60 bei 30 FPS)\nAudio-Encoder: aac\n„Aufnahme starten“ beginnt die Sendung, „Aufnahme beenden“ beendet sie.',
+        obsNewKey: 'Neuer Schlüssel (die alte Adresse gilt dann nicht mehr)',
         encoder: 'Video-Encoder',
         encoderAuto: 'Automatisch (Grafikkarte, falls möglich)',
         encoderHint: 'Automatisch probiert NVIDIA, Intel und AMD in dieser Reihenfolge. Funktioniert keine Grafikkarte, wird die CPU benutzt; die Sendeseite zeigt, was aktiv ist.',
@@ -67,6 +77,21 @@ function readBase64(file) {
 export default function (view) {
     const $ = id => view.querySelector(`[data-id="${id}"]`);
     let image = '';
+    let obsKey = '';
+
+    const newKey = () => Array.from(crypto.getRandomValues(new Uint8Array(24)), b => b.toString(16).padStart(2, '0')).join('');
+
+    // The key travels as HTTP basic authentication, so it is not part of the address the server sees.
+    const showObs = () => {
+        $('obsDetails').hidden = !$('obs').checked;
+        if ($('obs').checked) {
+            obsKey ||= newKey();
+            const url = new URL(ApiClient.getUrl('LiveCam/Obs'), location.href);
+            url.username = 'obs';
+            url.password = obsKey;
+            $('obsUrl').value = url.href;
+        }
+    };
 
     const showImageState = () => { $('imageState').textContent = t(image ? 'customImage' : 'defaultImage'); };
 
@@ -87,6 +112,9 @@ export default function (view) {
         $('appLink').href = $('appLink').textContent = new URL(ApiClient.getUrl('LiveCam/App'), location.href).href;
         $('encoder').value = config.EncoderMode || (config.VideoEncoder !== 'software' && config.VideoEncoder) || 'auto';
         $('timeout').value = config.IdleTimeoutSeconds;
+        $('obs').checked = config.AllowObs;
+        obsKey = config.ObsKey || '';
+        showObs();
         image = config.ChannelImage || '';
         showImageState();
 
@@ -122,6 +150,12 @@ export default function (view) {
         showImageState();
     });
 
+    $('obs').addEventListener('change', showObs);
+    $('obsNewKey').addEventListener('click', () => {
+        obsKey = newKey();
+        showObs();
+    });
+
     $('form').addEventListener('submit', async event => {
         event.preventDefault();
         Dashboard.showLoadingMsg();
@@ -132,6 +166,8 @@ export default function (view) {
         config.MaxFps = Number($('maxFps').value);
         config.AllowRecording = $('allowRecording').checked;
         config.EncoderMode = $('encoder').value;
+        config.AllowObs = $('obs').checked;
+        config.ObsKey = obsKey;
         config.IdleTimeoutSeconds = Number($('timeout').value) || 30;
         config.BroadcasterUserIds = [...$('users').querySelectorAll('input:checked')].map(box => box.value);
         const result = await ApiClient.updatePluginConfiguration(PLUGIN_ID, config);

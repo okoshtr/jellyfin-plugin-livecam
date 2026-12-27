@@ -15,6 +15,7 @@ public class EncoderSelectionTests
     [InlineData("qsv", "nvenc qsv", "qsv", "qsv")]
     [InlineData("qsv", "nvenc", "software", "qsv")]
     [InlineData("software", "nvenc qsv amf", "software", "")]
+    [InlineData("copy", "nvenc qsv amf", "copy", "")]
     public async Task PicksAWorkingEncoder(string wanted, string working, string expected, string tried)
     {
         var tested = new List<string>();

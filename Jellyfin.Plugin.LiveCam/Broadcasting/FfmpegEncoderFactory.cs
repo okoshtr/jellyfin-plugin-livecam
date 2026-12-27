@@ -61,6 +61,7 @@ public class FfmpegEncoderFactory : IEncoderFactory
         {
             VideoEncoders.Auto => VideoEncoders.Hardware,
             VideoEncoders.Software => [],
+            VideoEncoders.Copy => [],
             _ => [settings.Encoder]
         };
         foreach (var encoder in candidates)
@@ -72,7 +73,7 @@ public class FfmpegEncoderFactory : IEncoderFactory
             }
         }
 
-        return settings with { Encoder = VideoEncoders.Software };
+        return settings.Encoder == VideoEncoders.Copy ? settings : settings with { Encoder = VideoEncoders.Software };
     }
 
     /// <inheritdoc />

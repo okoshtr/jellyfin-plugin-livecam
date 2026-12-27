@@ -50,6 +50,20 @@
                     <label class="inputLabel inputLabelUnfocused" for="lcTimeout" data-t="timeout"></label>
                     <input is="emby-input" type="number" id="lcTimeout" data-id="timeout" min="15" max="300" />
                 </div>
+                <h2>OBS</h2>
+                <label class="checkboxContainer">
+                    <input is="emby-checkbox" type="checkbox" data-id="obs" />
+                    <span data-t="obs"></span>
+                </label>
+                <div class="fieldDescription" data-t="obsHint"></div>
+                <div data-id="obsDetails" hidden>
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="lcObsUrl" data-t="obsUrl"></label>
+                        <input is="emby-input" type="text" id="lcObsUrl" data-id="obsUrl" readonly />
+                    </div>
+                    <div class="fieldDescription" data-t="obsSteps" style="white-space: pre-line"></div>
+                    <button is="emby-button" type="button" class="raised" data-id="obsNewKey"><span data-t="obsNewKey"></span></button>
+                </div>
                 <h2 data-t="broadcasters"></h2>
                 <div class="fieldDescription" data-t="broadcastersHint"></div>
                 <div data-id="users"></div>

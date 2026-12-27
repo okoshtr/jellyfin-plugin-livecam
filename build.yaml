@@ -13,5 +13,5 @@ owner: "okoshtr"
 artifacts:
 - "Jellyfin.Plugin.LiveCam.dll"
 changelog: >
-  Screen sharing as a source, automatic choice of the graphics card encoder, plugin picture, and the plugin
+  OBS can send to the server directly. Screen sharing as a source, automatic choice of the graphics card encoder, plugin picture, and the plugin
   settings are reachable from the broadcast page.

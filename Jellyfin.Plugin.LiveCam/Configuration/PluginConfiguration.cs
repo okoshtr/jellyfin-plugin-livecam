@@ -52,6 +52,16 @@ public class PluginConfiguration : BasePluginConfiguration
 #pragma warning restore CA1819
 
     /// <summary>
+    /// Gets or sets a value indicating whether OBS may send to the server directly.
+    /// </summary>
+    public bool AllowObs { get; set; }
+
+    /// <summary>
+    /// Gets or sets the secret OBS has to present. Whoever knows it can broadcast while <see cref="AllowObs"/> is on.
+    /// </summary>
+    public string ObsKey { get; set; } = string.Empty;
+
+    /// <summary>
     /// Gets or sets after how many seconds without data a broadcast is ended.
     /// </summary>
     public int IdleTimeoutSeconds { get; set; } = 30;

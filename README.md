@@ -81,6 +81,32 @@ Choose *Source → Screen or window* and press **Share screen**; the browser ask
 microphone is added. Chrome and Edge can additionally send the computer's sound (tick it in the browser's
 dialog; whole-screen sound needs Windows). Firefox cannot. Phones cannot share their screen from a web page.
 
+### Sending directly from OBS
+
+No website, no virtual camera and no virtual audio cable; OBS can capture the sound of single applications
+itself. Turn on *Allow sending directly from OBS* in the plugin settings, press *Save* and copy the address
+shown there. In OBS: *Settings → Output → Output Mode: Advanced → Recording*:
+
+| Setting | Value |
+|---|---|
+| Type | Custom Output (FFmpeg) |
+| FFmpeg Output Type | Output to URL |
+| File path or URL | the address from the plugin settings |
+| Container Format | mpegts |
+| Muxer Settings | `method=POST chunked_post=1 auth_type=basic` |
+| Video Encoder | an **H.264** encoder (libx264, h264_qsv, h264_nvenc, h264_amf) |
+| Keyframe interval | twice the frame rate (60 at 30 fps) |
+| Audio Encoder | aac |
+
+**Start Recording** starts the broadcast, **Stop Recording** ends it. OBS cannot record to a file at the same
+time. The picture reaches the server unchanged: bitrate and quality are what you set in OBS, and the server's
+processor is hardly used. The limits for resolution and frame rate in the plugin settings do not apply.
+
+The address contains a secret key. Whoever has it can broadcast while the option is on, without a Jellyfin
+account; *New key* replaces it. Over `http` it travels unencrypted, so use the `https` address outside your own
+network. A reverse proxy must not buffer the request body (nginx: `proxy_request_buffering off;` and
+`client_max_body_size 0;` for `/LiveCam/Obs`).
+
 ### Broadcasters who are not administrators
 
 Select them under *Settings → Who may broadcast*. Jellyfin shows plugin pages to administrators only, so send

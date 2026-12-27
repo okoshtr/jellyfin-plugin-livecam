@@ -31,6 +31,18 @@ public static class FfmpegArguments
             "-f", settings.InputFormat, "-i", "pipe:0"
         };
 
+        if (settings.Encoder == VideoEncoders.Copy)
+        {
+            // The filter only accepts H.264, so anything else ends the broadcast instead of reaching viewers.
+            args.AddRange(
+            [
+                "-map", "0:v:0", "-map", "0:a:0?", "-c:v", "copy", "-bsf:v", "h264_mp4toannexb",
+                "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-ac", "2"
+            ]);
+            AddOutput(args);
+            return args;
+        }
+
         if (!settings.HasAudio)
         {
             args.AddRange(["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo"]);
@@ -68,7 +80,10 @@ public static class FfmpegArguments
             args.Add("-shortest");
         }
 
-        args.AddRange(["-muxdelay", "0", "-muxpreload", "0", "-flush_packets", "1", "-f", "mpegts", "pipe:1"]);
+        AddOutput(args);
         return args;
     }
+
+    private static void AddOutput(List<string> args)
+        => args.AddRange(["-muxdelay", "0", "-muxpreload", "0", "-flush_packets", "1", "-f", "mpegts", "pipe:1"]);
 }

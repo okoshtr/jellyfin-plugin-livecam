@@ -63,3 +63,6 @@ Work goes straight to `main` (owner's instruction for this new repository). No r
   sound, a screen broadcast with the tab in the background.
 * Encoder "automatic" is the default; only the CPU fallback is tested here (no graphics card).
 * Screenshots in the README. 36 unit tests, tests.js and features.js PASS.
+* Direct input from OBS (`/LiveCam/Obs`, off by default, secret key as basic auth). Tested with OBS 30 on Linux:
+  start, stop in OBS, admin stop, viewer picture, second sender, wrong key, HEVC rejected, key not in logs.
+  Not tested: OBS on Windows, hardware encoders in OBS, behind a reverse proxy, recording of an OBS broadcast.
