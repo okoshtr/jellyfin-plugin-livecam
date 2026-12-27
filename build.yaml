@@ -13,4 +13,4 @@ owner: "okoshtr"
 artifacts:
 - "Jellyfin.Plugin.LiveCam.dll"
 changelog: >
-  The plugin settings are reachable from the broadcast page.
+  Plugin picture, and the plugin settings are reachable from the broadcast page.

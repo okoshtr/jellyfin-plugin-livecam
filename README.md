@@ -1,5 +1,7 @@
 # LiveCam for Jellyfin
 
+![LiveCam](images/cover.png)
+
 Stream your webcam from the browser to the users of your Jellyfin server. Open **LiveCam** in Jellyfin,
 pick camera and microphone, press **Go live**, and your users find the stream under **Live TV** in their
 normal Jellyfin app. Press **End broadcast** and it is gone.
@@ -27,7 +29,7 @@ that ships with Jellyfin. The interface is available in English and German.
 ## Install
 
 Get `LiveCam_<version>.zip` from a release, or build it yourself with `./package.sh` (needs Docker).
-Create a folder `LiveCam` inside Jellyfin's plugin folder, unzip both files into it and restart Jellyfin.
+Create a folder `LiveCam` inside Jellyfin's plugin folder, unzip the files into it and restart Jellyfin.
 
 | Installation | Plugin folder |
 |---|---|

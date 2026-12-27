@@ -6,6 +6,7 @@
     "overview": "Stream your webcam from the browser as a Live TV channel",
     "owner": "okoshtr",
     "category": "LiveTV",
+    "imageUrl": "https://raw.githubusercontent.com/okoshtr/jellyfin-plugin-livecam/main/images/cover.png",
     "versions": [
       {
         "version": "0.4.1.0",

@@ -36,13 +36,14 @@ def main():
     meta = {
         "guid": field("guid"), "name": field("name"), "version": version, "targetAbi": field("targetAbi"),
         "overview": field("overview"), "description": block("description"), "category": field("category"),
-        "owner": field("owner"), "changelog": block("changelog"), "timestamp": now,
+        "owner": field("owner"), "imagePath": "cover.png", "changelog": block("changelog"), "timestamp": now,
     }
 
     target = ROOT / "dist" / f"LiveCam_{version}.zip"
     target.parent.mkdir(exist_ok=True)
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as archive:
         archive.write(ROOT / "artifacts" / "publish" / "Jellyfin.Plugin.LiveCam.dll", "Jellyfin.Plugin.LiveCam.dll")
+        archive.write(ROOT / "images" / "cover.png", "cover.png")
         archive.writestr("meta.json", json.dumps(meta, indent=2))
     checksum = hashlib.md5(target.read_bytes()).hexdigest()
     print(f"{target.relative_to(ROOT)}  md5 {checksum}")
