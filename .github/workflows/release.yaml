@@ -19,7 +19,8 @@ jobs:
         with:
           dotnet-version: '10.0.x'
       - name: Check that the tag matches build.yaml
-        run: grep -qx "version: \"${GITHUB_REF_NAME#v}\"" build.yaml
+        run: |
+          grep -qx "version: \"${GITHUB_REF_NAME#v}\"" build.yaml
       - name: Test and build
         run: |
           dotnet test Jellyfin.Plugin.LiveCam.slnx -c Release
@@ -28,10 +29,13 @@ jobs:
         run: |
           python3 scripts/package.py --release-url \
             "https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/LiveCam_${GITHUB_REF_NAME#v}.zip"
-      - name: Create the release
+      - name: Create the release, or add the ZIP to one made on the website
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/*.zip --title "$GITHUB_REF_NAME" --generate-notes
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 ||
+            gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes
+          gh release upload "$GITHUB_REF_NAME" dist/*.zip --clobber
       - name: Commit manifest.json
         run: |
           git config user.name "github-actions[bot]"
