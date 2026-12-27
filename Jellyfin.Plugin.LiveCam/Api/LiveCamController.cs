@@ -113,12 +113,15 @@ public class LiveCamController : ControllerBase
         var preset = QualityPreset.Get(request.Quality, MaxQuality);
         var (width, height) = FitSize(request.Width, request.Height, preset);
         var fps = Math.Clamp(Math.Min(request.Fps, MaxFps), 15, 120);
-        var encoder = Plugin.Instance?.Configuration.VideoEncoder switch
+        var config = Plugin.Instance?.Configuration;
+        var chosen = string.IsNullOrEmpty(config?.EncoderMode) ? config?.VideoEncoder : config.EncoderMode;
+        var encoder = chosen switch
         {
             VideoEncoders.Nvenc => VideoEncoders.Nvenc,
             VideoEncoders.Qsv => VideoEncoders.Qsv,
             VideoEncoders.Amf => VideoEncoders.Amf,
-            _ => VideoEncoders.Software
+            VideoEncoders.Software when !string.IsNullOrEmpty(config?.EncoderMode) => VideoEncoders.Software,
+            _ => VideoEncoders.Auto
         };
         var title = new string((request.Title ?? string.Empty).Where(c => !char.IsControl(c)).ToArray()).Trim();
         if (title.Length > MaxTitleLength)

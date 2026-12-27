@@ -17,7 +17,8 @@ const STRINGS = {
         maxQuality: 'Maximum resolution',
         maxFps: 'Maximum frame rate',
         encoder: 'Video encoder',
-        encoderHint: 'Pick the graphics card of the server for high resolutions. If it does not work, the CPU is used; the broadcast page shows which one is active.',
+        encoderAuto: 'Automatic (graphics card if possible)',
+        encoderHint: 'Automatic tries NVIDIA, Intel and AMD in this order. If a graphics card does not work, the CPU is used; the broadcast page shows which one is active.',
         timeout: 'End a broadcast after this many seconds without data',
         broadcasters: 'Who may broadcast',
         broadcastersHint: 'Administrators always may. Other users selected here are accepted by the server, but Jellyfin shows plugin pages to administrators only, so they have no broadcast page yet.',
@@ -39,7 +40,8 @@ const STRINGS = {
         maxQuality: 'Höchste Auflösung',
         maxFps: 'Höchste Bildrate',
         encoder: 'Video-Encoder',
-        encoderHint: 'Für hohe Auflösungen die Grafikkarte des Servers wählen. Funktioniert sie nicht, wird die CPU benutzt; die Sendeseite zeigt, was aktiv ist.',
+        encoderAuto: 'Automatisch (Grafikkarte, falls möglich)',
+        encoderHint: 'Automatisch probiert NVIDIA, Intel und AMD in dieser Reihenfolge. Funktioniert keine Grafikkarte, wird die CPU benutzt; die Sendeseite zeigt, was aktiv ist.',
         timeout: 'Sendung nach so vielen Sekunden ohne Daten beenden',
         broadcasters: 'Wer senden darf',
         broadcastersHint: 'Administratoren dürfen immer. Hier ausgewählte andere Nutzer akzeptiert der Server, Jellyfin zeigt Plugin-Seiten aber nur Administratoren, sie haben also noch keine Sendeseite.',
@@ -83,7 +85,7 @@ export default function (view) {
         $('maxFps').value = config.MaxFps;
         $('allowRecording').checked = config.AllowRecording;
         $('appLink').href = $('appLink').textContent = new URL(ApiClient.getUrl('LiveCam/App'), location.href).href;
-        $('encoder').value = config.VideoEncoder;
+        $('encoder').value = config.EncoderMode || (config.VideoEncoder !== 'software' && config.VideoEncoder) || 'auto';
         $('timeout').value = config.IdleTimeoutSeconds;
         image = config.ChannelImage || '';
         showImageState();
@@ -129,7 +131,7 @@ export default function (view) {
         config.MaxResolution = Number($('maxHeight').value);
         config.MaxFps = Number($('maxFps').value);
         config.AllowRecording = $('allowRecording').checked;
-        config.VideoEncoder = $('encoder').value;
+        config.EncoderMode = $('encoder').value;
         config.IdleTimeoutSeconds = Number($('timeout').value) || 30;
         config.BroadcasterUserIds = [...$('users').querySelectorAll('input:checked')].map(box => box.value);
         const result = await ApiClient.updatePluginConfiguration(PLUGIN_ID, config);

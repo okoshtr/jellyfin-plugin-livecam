@@ -1,7 +1,7 @@
 ---
 name: "LiveCam"
 guid: "7b0c7a52-3a1f-4f0a-9d2e-5c6b1a9e4d31"
-version: "0.4.2.0"
+version: "0.5.0.0"
 targetAbi: "12.4.0.0"
 framework: "net10.0"
 overview: "Stream your webcam from the browser as a Live TV channel"
@@ -13,4 +13,5 @@ owner: "okoshtr"
 artifacts:
 - "Jellyfin.Plugin.LiveCam.dll"
 changelog: >
-  Plugin picture, and the plugin settings are reachable from the broadcast page.
+  Screen sharing as a source, automatic choice of the graphics card encoder, plugin picture, and the plugin
+  settings are reachable from the broadcast page.

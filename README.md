@@ -2,6 +2,10 @@
 
 ![LiveCam](images/cover.png)
 
+| Broadcast page | Viewer | Settings |
+|---|---|---|
+| ![Broadcast page](images/broadcast.jpg) | ![Viewer](images/viewer.jpg) | ![Settings](images/settings.jpg) |
+
 Stream your webcam from the browser to the users of your Jellyfin server. Open **LiveCam** in Jellyfin,
 pick camera and microphone, press **Go live**, and your users find the stream under **Live TV** in their
 normal Jellyfin app. Press **End broadcast** and it is gone.
@@ -42,7 +46,7 @@ Docker example:
 
 ```bash
 mkdir -p /path/to/config/plugins/LiveCam
-unzip LiveCam_0.4.2.0.zip -d /path/to/config/plugins/LiveCam
+unzip LiveCam_0.5.0.0.zip -d /path/to/config/plugins/LiveCam
 docker restart jellyfin
 ```
 
@@ -70,6 +74,12 @@ exists. Pushing a tag `v<version>` matching `build.yaml` runs the release workfl
 4. You may leave the page and use Jellyfin; a red **LIVE** button stays visible and leads back.
    Closing the tab ends the broadcast.
 5. Press **End broadcast**. Camera and microphone are released, viewers' playback stops.
+
+### Screen or window instead of a camera
+
+Choose *Source → Screen or window* and press **Share screen**; the browser asks what to share. The selected
+microphone is added. Chrome and Edge can additionally send the computer's sound (tick it in the browser's
+dialog; whole-screen sound needs Windows). Firefox cannot. Phones cannot share their screen from a web page.
 
 ### Broadcasters who are not administrators
 
@@ -108,16 +118,15 @@ Jellyfin reads from the plugin.
 The camera decides what is possible: LiveCam never upscales, and the page shows what the camera delivers.
 For OBS, set output resolution and FPS in *Settings → Video* before starting the virtual camera.
 
-Above 1080p30, choose a graphics card encoder in the settings (NVENC, Quick Sync or AMF). If it does not
-work, the CPU is used. **Quick Sync has been tested on an Intel Arc A380 under Windows; NVENC and AMF have not been tested on real hardware.** 4K at
+By default the plugin uses the first graphics card encoder that works (NVENC, then Quick Sync, then AMF) and
+otherwise the CPU; the settings can force one of them. **Quick Sync has been tested on an Intel Arc A380 under Windows; NVENC and AMF have not been tested on real hardware.** 4K at
 120 fps exceeds what most viewer devices can decode as H.264; Jellyfin then transcodes, which costs more
 server power.
 
 ## Settings
 
 *Dashboard → Plugins → LiveCam → Settings*: channel name, channel image, maximum resolution and frame rate, video encoder, idle timeout
-(default 30 s) and additional users who may broadcast. The server enforces the permission. Jellyfin shows
-plugin pages to administrators only, so non-administrators have **no broadcast page yet**.
+(default 30 s) and additional users who may broadcast. The server enforces the permission.
 
 ## Behaviour and limits
 

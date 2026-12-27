@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
@@ -32,17 +33,45 @@ public class FfmpegEncoderFactory : IEncoderFactory
     public async Task<EncoderSettings> ResolveAsync(EncoderSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
-        if (settings.Encoder == VideoEncoders.Software || await CanEncodeAsync(settings).ConfigureAwait(false))
+        var resolved = await ResolveAsync(settings, CanEncodeAsync).ConfigureAwait(false);
+        if (settings.Encoder != VideoEncoders.Software && resolved.Encoder == VideoEncoders.Software)
         {
-            return settings;
+            _logger.LogWarning(
+                "The {Encoder} encoder does not work for {Width}x{Height} at {Fps} fps, using the software encoder",
+                settings.Encoder,
+                settings.Width,
+                settings.Height,
+                settings.Fps);
         }
 
-        _logger.LogWarning(
-            "The {Encoder} encoder does not work for {Width}x{Height} at {Fps} fps, using the software encoder",
-            settings.Encoder,
-            settings.Width,
-            settings.Height,
-            settings.Fps);
+        return resolved;
+    }
+
+    /// <summary>
+    /// Picks the encoder to use.
+    /// </summary>
+    /// <param name="settings">The wanted settings.</param>
+    /// <param name="works">Tests whether an encoder works with these settings.</param>
+    /// <returns>The settings with a usable encoder.</returns>
+    public static async Task<EncoderSettings> ResolveAsync(EncoderSettings settings, Func<EncoderSettings, Task<bool>> works)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(works);
+        IReadOnlyList<string> candidates = settings.Encoder switch
+        {
+            VideoEncoders.Auto => VideoEncoders.Hardware,
+            VideoEncoders.Software => [],
+            _ => [settings.Encoder]
+        };
+        foreach (var encoder in candidates)
+        {
+            var candidate = settings with { Encoder = encoder };
+            if (await works(candidate).ConfigureAwait(false))
+            {
+                return candidate;
+            }
+        }
+
         return settings with { Encoder = VideoEncoders.Software };
     }
 

@@ -34,7 +34,13 @@ public class PluginConfiguration : BasePluginConfiguration
     public bool AllowRecording { get; set; }
 
     /// <summary>
-    /// Gets or sets the H.264 encoder: "software", "nvenc", "qsv" or "amf".
+    /// Gets or sets the H.264 encoder: "auto", "software", "nvenc", "qsv" or "amf". Empty until the settings are saved.
+    /// </summary>
+    public string EncoderMode { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Gets or sets the encoder chosen in versions before 0.5. A graphics card chosen there stays chosen; "software"
+    /// was the default then and counts as automatic.
     /// </summary>
     public string VideoEncoder { get; set; } = "software";
 

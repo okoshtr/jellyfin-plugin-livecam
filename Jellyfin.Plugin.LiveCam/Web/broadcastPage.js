@@ -4,6 +4,13 @@
 const STRINGS = {
     en: {
         cameraOff: 'The camera is off. Nothing is recorded or sent.',
+        source: 'Source',
+        sourceCamera: 'Camera or capture card',
+        sourceScreen: 'Screen or window',
+        shareScreen: 'Share screen',
+        screenHint: 'Whether the computer’s sound can be shared depends on the browser: Chrome and Edge offer it (tick it in the dialog), Firefox does not. The selected microphone is added to it.',
+        errScreen: 'The screen could not be shared: {0}',
+        errScreenEnded: 'Screen sharing stopped. The broadcast was ended.',
         settings: 'Plugin settings',
         enableCamera: 'Turn camera on',
         goLive: 'Go live',
@@ -55,6 +62,13 @@ const STRINGS = {
         errNoData: 'This browser delivered no video. The broadcast was ended. Try another microphone, resolution or browser.'
     },
     de: {
+        source: 'Quelle',
+        sourceCamera: 'Kamera oder Capture Card',
+        sourceScreen: 'Bildschirm oder Fenster',
+        shareScreen: 'Bildschirm freigeben',
+        screenHint: 'Ob der Ton des Computers mitgesendet werden kann, hängt vom Browser ab: Chrome und Edge bieten das an (Haken im Dialog setzen), Firefox nicht. Das gewählte Mikrofon kommt dazu.',
+        errScreen: 'Der Bildschirm ließ sich nicht freigeben: {0}',
+        errScreenEnded: 'Die Bildschirmfreigabe wurde beendet. Die Sendung wurde beendet.',
         cameraOff: 'Die Kamera ist aus. Es wird nichts aufgenommen oder gesendet.',
         settings: 'Plugin-Einstellungen',
         enableCamera: 'Kamera einschalten',
@@ -158,6 +172,9 @@ function api(path, options = {}) {
 const state = {
     phase: 'off', // off | preview | starting | live
     stream: null,
+    captured: [], // every track that has to be stopped to release the devices
+    mixer: null,
+    pacer: null, // keeps a screen that does not move delivering frames
     recorder: null,
     broadcastId: null,
     queue: [],
@@ -201,6 +218,9 @@ function render() {
     $('placeholder').hidden = !!state.stream;
     $('badge').hidden = state.phase !== 'live';
     $('enable').hidden = state.phase !== 'off';
+    $('enable').textContent = t(sharesScreen() ? 'shareScreen' : 'enableCamera');
+    $('cameraBox').hidden = sharesScreen();
+    $('screenHint').hidden = !sharesScreen();
     $('go').hidden = !(state.phase === 'preview' || state.phase === 'starting');
     $('go').disabled = state.phase === 'starting' || otherRunning;
     $('stop').hidden = state.phase !== 'live';
@@ -210,17 +230,17 @@ function render() {
     $('privacy').textContent = t(state.recordingAllowed ? 'privacyRecording' : 'privacy');
     $('recording').hidden = !state.recording;
     $('meterBox').hidden = !state.stream?.getAudioTracks().length;
-    for (const id of ['camera', 'microphone', 'quality', 'fps', 'bitrate', 'notify', 'noise', 'echo', 'title']) {
+    for (const id of ['source', 'camera', 'microphone', 'quality', 'fps', 'bitrate', 'notify', 'noise', 'echo', 'title']) {
         $(id).disabled = live;
     }
 
     const video = state.stream?.getVideoTracks()[0];
-    const delivered = video?.getSettings();
+    const delivered = video && (sharesScreen() ? state.screenFormat : video.getSettings());
     $('capture').textContent = delivered?.width
         ? t('capture', `${delivered.width}×${delivered.height}, ${Math.round(delivered.frameRate || 0)} fps`) : '';
     $('micError').hidden = !(state.stream && state.micError);
     $('micError').textContent = t('micFailed', state.micError);
-    $('obsHint').hidden = !(video && /obs/i.test(video.label));
+    $('obsHint').hidden = sharesScreen() || !(video && /obs/i.test(video.label));
     const audio = state.stream?.getAudioTracks()[0];
     $('silentHint').hidden = !(audio && performance.now() - state.lastSoundAt > 5000);
 
@@ -267,7 +287,7 @@ async function refreshDevices() {
     const list = (kind, fallback) => devices.filter(d => d.kind === kind && d.deviceId)
         .map((d, i) => [d.deviceId, d.label || `${fallback} ${i + 1}`]);
     fillSelect($('camera'), list('videoinput', t('camera')), saved.camera);
-    const current = state.stream
+    const current = state.stream && !sharesScreen()
         ? state.stream.getAudioTracks()[0]?.getSettings().deviceId ?? 'none'
         : chosenMicrophone(saved);
     fillSelect($('microphone'), [...list('audioinput', t('microphone')), ['none', t('noMicrophone')]], current);
@@ -294,6 +314,7 @@ function saveSettings(changed) {
     const saved = loadSettings();
     const pick = id => $(id).value || saved[id];
     localStorage.setItem(STORE_KEY, JSON.stringify({
+        source: $('source').value,
         camera: pick('camera'),
         mic: changed === 'microphone' ? $('microphone').value : chosenMicrophone(saved),
         quality: $('quality').value,
@@ -307,8 +328,13 @@ function saveSettings(changed) {
 }
 
 function releaseMedia() {
-    state.stream?.getTracks().forEach(track => track.stop());
+    state.captured.forEach(track => track.stop());
+    state.captured = [];
     state.stream = null;
+    state.pacer?.terminate();
+    state.pacer = null;
+    state.mixer?.close().catch(() => {});
+    state.mixer = null;
     state.audioContext?.close().catch(() => {});
     state.audioContext = null;
     state.analyser = null;
@@ -316,6 +342,86 @@ function releaseMedia() {
         $('preview').srcObject = null;
     }
     state.phase = 'off';
+}
+
+const sharesScreen = () => $('source').value === 'screen';
+
+// Screen sound and microphone have to become one track, because a recorder takes only one.
+function mixAudio(tracks) {
+    state.mixer = new AudioContext();
+    const output = state.mixer.createMediaStreamDestination();
+    for (const track of tracks) {
+        state.mixer.createMediaStreamSource(new MediaStream([track])).connect(output);
+    }
+
+    return output.stream.getAudioTracks()[0];
+}
+
+// A screen on which nothing moves delivers no frames, and without frames nothing is recorded. So the screen is
+// drawn onto a canvas at a steady rate, which also keeps the size fixed when a shared window is resized.
+// The clock runs in a worker, because browsers slow down page timers in background tabs.
+async function pace(screenTrack, fps, limit) {
+    const source = Object.assign(document.createElement('video'), { muted: true, srcObject: new MediaStream([screenTrack]) });
+    await source.play().catch(() => {});
+    const settings = screenTrack.getSettings();
+    const width = source.videoWidth || settings.width || limit.width;
+    const height = source.videoHeight || settings.height || limit.height;
+    const scale = Math.min(1, limit.width / width, limit.height / height);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(width * scale / 2) * 2;
+    canvas.height = Math.round(height * scale / 2) * 2;
+    const context = canvas.getContext('2d', { alpha: false });
+    const draw = () => {
+        context.fillStyle = '#000';
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        if (source.videoWidth) {
+            const fit = Math.min(canvas.width / source.videoWidth, canvas.height / source.videoHeight);
+            const w = source.videoWidth * fit;
+            const h = source.videoHeight * fit;
+            context.drawImage(source, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
+        }
+    };
+    draw();
+    const track = canvas.captureStream().getVideoTracks()[0];
+    const url = URL.createObjectURL(new Blob([`setInterval(() => postMessage(0), ${1000 / fps})`], { type: 'text/javascript' }));
+    state.pacer = new Worker(url);
+    URL.revokeObjectURL(url);
+    state.pacer.onmessage = draw;
+    state.screenFormat = { width: canvas.width, height: canvas.height, frameRate: fps };
+    return track;
+}
+
+// The screen (and its sound, where the browser offers it) plus the chosen microphone.
+async function openScreen(video, audio, fps, limit) {
+    // Must be the first request: browsers show the dialog only right after a click.
+    const screen = await navigator.mediaDevices.getDisplayMedia({ video, audio: true });
+    state.captured.push(...screen.getTracks());
+    const sound = [...screen.getAudioTracks()];
+    if (audio) {
+        try {
+            const microphone = await navigator.mediaDevices.getUserMedia({ audio });
+            state.captured.push(...microphone.getTracks());
+            sound.push(...microphone.getAudioTracks());
+        } catch (error) {
+            state.micError = error.name;
+        }
+    }
+
+    const track = sound.length > 1 ? mixAudio(sound) : sound[0];
+    const picture = await pace(screen.getVideoTracks()[0], fps, limit);
+    state.captured.push(picture);
+    return new MediaStream([picture, ...(track ? [track] : [])]);
+}
+
+async function openCamera(video, audio) {
+    try {
+        return await navigator.mediaDevices.getUserMedia({ video, audio });
+    } catch (error) {
+        if (!audio) throw error;
+        // No usable microphone: continue without sound rather than not at all, but say so.
+        state.micError = error.name;
+        return navigator.mediaDevices.getUserMedia({ video, audio: false });
+    }
 }
 
 async function openMedia() {
@@ -336,29 +442,30 @@ async function openMedia() {
     };
 
     releaseMedia();
-    let stream;
     state.micError = '';
-    try {
-        stream = await navigator.mediaDevices.getUserMedia({ video, audio });
-    } catch (error) {
-        if (!audio) throw error;
-        // No usable microphone: continue without sound rather than not at all, but say so.
-        state.micError = error.name;
-        stream = await navigator.mediaDevices.getUserMedia({ video, audio: false });
+    const screen = sharesScreen();
+    let stream;
+    if (screen) {
+        const { deviceId, ...size } = video;
+        stream = await openScreen(size, audio, Number($('fps').value), quality);
+    } else {
+        stream = await openCamera(video, audio);
+        state.captured.push(...stream.getTracks());
     }
 
     // The user may have left the page while the browser was asking for permission.
     if (!state.view) {
-        stream.getTracks().forEach(track => track.stop());
+        releaseMedia();
         return;
     }
 
     state.stream = stream;
     state.phase = 'preview';
     $('preview').srcObject = stream;
-    stream.getVideoTracks()[0].addEventListener('ended', () => {
+    // For a screen the first captured track is the screen itself; it ends when sharing is stopped in the browser.
+    (screen ? state.captured[0] : stream.getVideoTracks()[0]).addEventListener('ended', () => {
         if (state.phase === 'live') {
-            end(t('errCamera'));
+            end(t(screen ? 'errScreenEnded' : 'errCamera'));
         } else {
             releaseMedia();
             render();
@@ -374,7 +481,13 @@ async function enableCamera() {
         await openMedia();
     } catch (error) {
         const key = { NotAllowedError: 'errDenied', NotFoundError: 'errNotFound', NotReadableError: 'errInUse' }[error.name];
-        setMessage(key ? t(key) : t('errDevice', error.name));
+        if (sharesScreen()) {
+            releaseMedia();
+            // Closing the browser's dialog is not an error.
+            setMessage(error.name === 'NotAllowedError' ? '' : t('errScreen', error.name));
+        } else {
+            setMessage(key ? t(key) : t('errDevice', error.name));
+        }
     }
     render();
 }
@@ -410,7 +523,7 @@ async function goLive() {
     state.phase = 'starting';
     render();
 
-    const video = state.stream.getVideoTracks()[0].getSettings();
+    const video = sharesScreen() ? state.screenFormat : state.stream.getVideoTracks()[0].getSettings();
     const quality = QUALITIES[$('quality').value];
     const fps = Math.min(Number($('fps').value), Math.round(video.frameRate || 30));
     // Large pictures need the browser's H.264 encoder, which is usually hardware accelerated.
@@ -637,6 +750,12 @@ export default function (view) {
         }
 
         const saved = loadSettings();
+        // Phones cannot share their screen from a web page.
+        const canShare = !!navigator.mediaDevices.getDisplayMedia;
+        $('sourceBox').hidden = !canShare;
+        if (!state.stream) {
+            fillSelect($('source'), [['camera', t('sourceCamera')], ...(canShare ? [['screen', t('sourceScreen')]] : [])], saved.source);
+        }
         $('title').value = saved.title || '';
         $('bitrate').value = saved.bitrate || '';
         $('notify').checked = !!saved.notify;
@@ -680,6 +799,15 @@ export default function (view) {
             if (state.phase === 'preview') enableCamera();
         });
     }
+    on('source', 'change', () => {
+        saveSettings();
+        setMessage('');
+        const wasOpen = state.phase === 'preview';
+        releaseMedia();
+        render();
+        // Choosing the source is a click too, so an open preview switches right away.
+        if (wasOpen) enableCamera();
+    });
     on('title', 'change', () => saveSettings());
     on('notify', 'change', () => saveSettings());
     on('bitrate', 'input', renderUpload);

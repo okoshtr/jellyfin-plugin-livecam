@@ -52,7 +52,11 @@
                         <label class="inputLabel inputLabelUnfocused" for="lcTitle" data-t="title"></label>
                         <input is="emby-input" type="text" id="lcTitle" data-id="title" maxlength="100" />
                     </div>
-                    <div class="selectContainer">
+                    <div class="selectContainer" data-id="sourceBox">
+                        <select is="emby-select" data-id="source" data-t-label="source"></select>
+                    </div>
+                    <div class="fieldDescription" data-id="screenHint" data-t="screenHint" hidden></div>
+                    <div class="selectContainer" data-id="cameraBox">
                         <select is="emby-select" data-id="camera" data-t-label="camera"></select>
                     </div>
                     <div class="selectContainer">

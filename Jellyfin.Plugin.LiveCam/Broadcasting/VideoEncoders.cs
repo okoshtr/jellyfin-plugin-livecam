@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace Jellyfin.Plugin.LiveCam.Broadcasting;
 
 /// <summary>
@@ -5,6 +7,9 @@ namespace Jellyfin.Plugin.LiveCam.Broadcasting;
 /// </summary>
 public static class VideoEncoders
 {
+    /// <summary>The first graphics card encoder that works, otherwise the processor.</summary>
+    public const string Auto = "auto";
+
     /// <summary>libx264 on the processor.</summary>
     public const string Software = "software";
 
@@ -16,4 +21,7 @@ public static class VideoEncoders
 
     /// <summary>AMD AMF.</summary>
     public const string Amf = "amf";
+
+    /// <summary>Gets the graphics card encoders in the order in which "auto" tries them.</summary>
+    public static IReadOnlyList<string> Hardware { get; } = [Nvenc, Qsv, Amf];
 }

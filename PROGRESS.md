@@ -55,3 +55,11 @@ Work goes straight to `main` (owner's instruction for this new repository). No r
 * Tested in Firefox 1.63 (Playwright): with microphone (viewer plays), without microphone. tests.js and
   features.js PASS in Chromium.
 * 0.4.2: link from the broadcast page to the settings. Quick Sync confirmed by the owner on an Arc A380 (Windows).
+
+## 0.5.0
+
+* Screen or window as source (Chromium and Firefox, with a viewer check). A still screen delivered no frames and
+  ended the broadcast, so the screen is redrawn at a steady rate. Not tested: real Windows screen and system
+  sound, a screen broadcast with the tab in the background.
+* Encoder "automatic" is the default; only the CPU fallback is tested here (no graphics card).
+* Screenshots in the README. 36 unit tests, tests.js and features.js PASS.
