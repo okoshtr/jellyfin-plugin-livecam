@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Xml;
@@ -31,7 +32,7 @@ public sealed class RecordingService : IDisposable
     private readonly ILibraryMonitor _libraryMonitor;
     private readonly IServiceProvider _services;
     private readonly ILogger<RecordingService> _logger;
-    private Active? _active;
+    private readonly Dictionary<string, Active> _active = []; // by broadcast id
 
     /// <summary>
     /// Initializes a new instance of the <see cref="RecordingService"/> class.
@@ -50,31 +51,30 @@ public sealed class RecordingService : IDisposable
         _logger = logger;
     }
 
-    /// <summary>
-    /// Gets a value indicating whether a recording is running.
-    /// </summary>
-    public bool IsRecording
-    {
-        get
-        {
-            lock (_lock)
-            {
-                return _active is not null;
-            }
-        }
-    }
-
     private static bool Allowed => Plugin.Instance?.Configuration.AllowRecording ?? false;
 
     /// <summary>
-    /// Gets the running recording as a Jellyfin timer.
+    /// Tells whether a broadcast is being recorded.
     /// </summary>
-    /// <returns>No or one timer.</returns>
+    /// <param name="broadcastId">The broadcast.</param>
+    /// <returns>True while a recording runs.</returns>
+    public bool IsRecording(string broadcastId)
+    {
+        lock (_lock)
+        {
+            return _active.ContainsKey(broadcastId);
+        }
+    }
+
+    /// <summary>
+    /// Gets the running recordings as Jellyfin timers.
+    /// </summary>
+    /// <returns>The timers.</returns>
     public IReadOnlyList<TimerInfo> GetTimers()
     {
         lock (_lock)
         {
-            return _active is null ? [] : [_active.Timer];
+            return _active.Values.Select(a => a.Timer).ToList();
         }
     }
 
@@ -96,13 +96,18 @@ public sealed class RecordingService : IDisposable
         var program = ChannelDefinition.CreateProgram(broadcast);
         lock (_lock)
         {
-            if (_active is not null)
+            if (_active.TryGetValue(broadcast.Id, out var running))
             {
-                return _active.Timer.Id;
+                return running.Timer.Id;
             }
 
             var name = _fileSystem.GetValidFilename(string.Format(CultureInfo.InvariantCulture, "{0} {1:yyyy-MM-dd HH-mm-ss}", program.Name, DateTime.Now));
             name = Path.GetFileName(name);
+            if (Directory.Exists(Path.Combine(RecordingsRoot(), name)))
+            {
+                // Two channels with the same title, started in the same second.
+                name += " (" + broadcast.Slot.ToString(CultureInfo.InvariantCulture) + ")";
+            }
 
             // A folder per recording: Jellyfin merges similar files in one folder into a single item.
             var folder = Path.Combine(RecordingsRoot(), name);
@@ -112,7 +117,7 @@ public sealed class RecordingService : IDisposable
             var timer = new TimerInfo
             {
                 Id = Guid.NewGuid().ToString("N"),
-                ChannelId = ChannelDefinition.ChannelId,
+                ChannelId = ChannelDefinition.ChannelId(broadcast.Slot),
                 ProgramId = program.Id,
                 Name = program.Name,
                 StartDate = DateTime.UtcNow,
@@ -120,7 +125,7 @@ public sealed class RecordingService : IDisposable
                 Status = RecordingStatus.InProgress
             };
             var active = new Active(timer, new CancellationTokenSource());
-            _active = active;
+            _active[broadcast.Id] = active;
             _ = Task.Run(() => RecordAsync(active, broadcast, path, name));
             return timer.Id;
         }
@@ -134,10 +139,14 @@ public sealed class RecordingService : IDisposable
     {
         lock (_lock)
         {
-            if (_active is not null && _active.Timer.Id == timerId)
+            foreach (var (key, active) in _active)
             {
-                _active.Cancellation.Cancel();
-                _active = null;
+                if (active.Timer.Id == timerId)
+                {
+                    active.Cancellation.Cancel();
+                    _active.Remove(key);
+                    break;
+                }
             }
         }
     }
@@ -147,8 +156,12 @@ public sealed class RecordingService : IDisposable
     {
         lock (_lock)
         {
-            _active?.Cancellation.Cancel();
-            _active = null;
+            foreach (var active in _active.Values)
+            {
+                active.Cancellation.Cancel();
+            }
+
+            _active.Clear();
         }
     }
 
@@ -198,9 +211,9 @@ public sealed class RecordingService : IDisposable
         {
             lock (_lock)
             {
-                if (ReferenceEquals(_active, active))
+                if (_active.TryGetValue(broadcast.Id, out var current) && ReferenceEquals(current, active))
                 {
-                    _active = null;
+                    _active.Remove(broadcast.Id);
                 }
             }
 

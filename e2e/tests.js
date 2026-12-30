@@ -76,9 +76,9 @@ const cases = {
         info('latency per viewer (third joined 25 s later):', latencies.map(l => l?.toFixed(1)).join(' / '));
         assert(latencies.every(l => l !== null && l < 15), 'all see a current picture');
         assert.strictEqual(ingestProcesses(), 1);
-        const status = await (await lib.call('/LiveCam/Status', await lib.token())).json();
-        info('viewer count shown to broadcaster:', status.Viewers);
-        assert.strictEqual(status.Viewers, 3);
+        const viewersShown = (await sender.textContent('#liveCamPage [data-id="viewers"]')).replace(/\D/g, '');
+        info('viewer count shown to broadcaster:', viewersShown);
+        assert.strictEqual(viewersShown, '3');
         await lib.stopBroadcast(sender);
         await lib.waitUntil(() => gone(token), 30000, 'channel removal');
     },
@@ -121,7 +121,7 @@ const cases = {
         const status = await (await lib.call('/LiveCam/Status', await lib.token())).json();
         const connection = await sender.textContent('#liveCamPage [data-id="connection"]');
         info(`latency before ${before?.toFixed(1)} s, 20 s after the outage ${after?.toFixed(1)} s, sender shows "${connection}"`);
-        assert(status.Live);
+        assert(status.Broadcasts.length === 1);
         assert(after !== null && after < 30, 'viewer has a recent picture again');
         await lib.stopBroadcast(sender);
         await lib.waitUntil(() => gone(token), 30000, 'channel removal');
@@ -235,22 +235,29 @@ const cases = {
         const viewerId = (await (await lib.call('/Users/Me', viewer)).json()).Id;
         const config = await (await lib.call(`/Plugins/${PLUGIN_ID}/Configuration`, admin)).json();
         config.BroadcasterUserIds = [];
+        config.MaxBroadcasts = 1;
         const save = c => lib.call(`/Plugins/${PLUGIN_ID}/Configuration`, admin, json(c));
         await save({ ...config, BroadcasterUserIds: [viewerId] });
         const started = await (await lib.call('/LiveCam/Broadcasts', admin, start)).json();
         const chunk = requests[2][2];
         assert.strictEqual((await lib.call(`/LiveCam/Broadcasts/${started.Id}/Chunks/0`, viewer, chunk)).status, 403);
         assert.strictEqual((await lib.call(`/LiveCam/Broadcasts/${started.Id}`, viewer, { method: 'DELETE' })).status, 403);
-        assert(!(await (await lib.call('/LiveCam/Status', viewer)).json()).BroadcastId, 'no id for others');
+        assert((await (await lib.call('/LiveCam/Status', viewer)).json()).Broadcasts?.every(b => !b.Id) ?? true, 'no id for others');
         assert.strictEqual((await lib.call('/LiveCam/Broadcasts', viewer, start)).status, 409);
         await lib.call(`/LiveCam/Broadcasts/${started.Id}`, admin, { method: 'DELETE' });
         const own = await lib.call('/LiveCam/Broadcasts', viewer, start);
         assert.strictEqual(own.status, 200);
         await lib.call(`/LiveCam/Broadcasts/${(await own.json()).Id}`, viewer, { method: 'DELETE' });
-        await save(config);
+        await save({ ...config, MaxBroadcasts: 3 });
     },
 
     async secondSender(browser) {
+        const admin = await lib.token('admin');
+        const setLimit = async max => {
+            const config = await (await lib.call(`/Plugins/${PLUGIN_ID}/Configuration`, admin)).json();
+            await lib.call(`/Plugins/${PLUGIN_ID}/Configuration`, admin, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...config, MaxBroadcasts: max }) });
+        };
+        await setLimit(1);
         const first = await newPage(browser, 'admin', { camera: {} });
         const second = await newPage(browser, 'admin', { camera: {} });
         await lib.goLive(first);
@@ -264,6 +271,7 @@ const cases = {
         await sleep(3000);
         assert(await first.isVisible('#liveCamPage [data-id="stop"]'), 'first one is still live');
         await lib.stopBroadcast(first);
+        await setLimit(3);
     },
 
     async navigateWhileLive(browser) {
@@ -273,7 +281,7 @@ const cases = {
         await sender.evaluate(() => { location.hash = '#/home'; });
         await sleep(40000); // longer than the idle timeout
         const status = await (await lib.call('/LiveCam/Status', await lib.token())).json();
-        assert(status.Live, 'still live after leaving the page');
+        assert(status.Broadcasts.length === 1, 'still live after leaving the page');
         await sender.getByText('zurück zu LiveCam').or(sender.getByText('back to LiveCam')).click();
         await lib.stopBroadcast(sender);
         await lib.waitUntil(() => gone(token), 30000, 'channel removal');
@@ -294,7 +302,7 @@ const cases = {
             // Do not let a broken case spill into the next one.
             const admin = await lib.token().catch(() => null);
             const status = admin && await (await lib.call('/LiveCam/Status', admin)).json();
-            if (status?.BroadcastId) await lib.call(`/LiveCam/Broadcasts/${status.BroadcastId}`, admin, { method: 'DELETE' });
+            if (status?.Broadcasts.length) for (const b of status.Broadcasts) await lib.call(`/LiveCam/Broadcasts/${b.Id}`, admin, { method: 'DELETE' });
         } finally {
             await browser.close().catch(() => {});
         }

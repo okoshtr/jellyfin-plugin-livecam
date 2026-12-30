@@ -49,39 +49,48 @@ public class LiveCamController : ControllerBase
 
     private static int MaxFps => Plugin.Instance?.Configuration.MaxFps ?? 120;
 
+    private static int MaxBroadcasts => Math.Clamp(Plugin.Instance?.Configuration.MaxBroadcasts ?? 3, 1, BroadcastManager.MaxSlots);
+
     private static bool RecordingAllowed => Plugin.Instance?.Configuration.AllowRecording ?? false;
 
     /// <summary>
     /// Gets the broadcast state.
     /// </summary>
+    /// <param name="id">The caller's own broadcast, if it has one.</param>
     /// <returns>The state.</returns>
     [HttpGet("Status")]
-    public ActionResult<StatusResponse> GetStatus()
+    public ActionResult<StatusResponse> GetStatus([FromQuery] string? id = null)
     {
         if (!TryAuthorize(out var userId, out var isAdmin))
         {
             return Forbid();
         }
 
-        var broadcast = _manager.Current;
-        if (broadcast is null)
+        var running = _manager.Broadcasts;
+        var asked = id is null ? null : _manager.Find(id);
+        if (asked is not null && asked.OwnerId != userId)
         {
-            return new StatusResponse(false, false, false, false, null, null, 0, MaxQuality, MaxFps, RecordingAllowed, _recordings.IsRecording);
+            asked = null;
         }
 
-        var mine = broadcast.OwnerId == userId;
         return new StatusResponse(
-            true,
-            broadcast.Buffer.HasKeyFrame,
-            mine,
-            mine || isAdmin,
-            mine || isAdmin ? broadcast.Id : null,
-            broadcast.StartedUtc,
-            _manager.Viewers,
+            running.Count >= MaxBroadcasts,
+            asked?.Buffer.HasKeyFrame ?? false,
+            asked is null ? 0 : _manager.Viewers(asked),
+            asked is not null && _recordings.IsRecording(asked.Id),
             MaxQuality,
             MaxFps,
             RecordingAllowed,
-            _recordings.IsRecording);
+            running.Select(b =>
+            {
+                var mine = b.OwnerId == userId;
+                return new RunningBroadcast(
+                    mine || isAdmin ? b.Id : null,
+                    ChannelDefinition.NameOf(b),
+                    mine,
+                    mine || isAdmin,
+                    b.StartedUtc);
+            }).ToList());
     }
 
     /// <summary>
@@ -132,7 +141,8 @@ public class LiveCamController : ControllerBase
         var broadcast = await _manager.StartAsync(
             userId,
             title,
-            new EncoderSettings(inputFormat, request.HasAudio, width, height, preset.Bitrate(fps, request.BitrateKbps), fps, encoder)).ConfigureAwait(false);
+            new EncoderSettings(inputFormat, request.HasAudio, width, height, preset.Bitrate(fps, request.BitrateKbps), fps, encoder),
+            MaxBroadcasts).ConfigureAwait(false);
         if (broadcast is null)
         {
             return Conflict(new ErrorResponse("busy"));
@@ -140,7 +150,7 @@ public class LiveCamController : ControllerBase
 
         if (request.Notify)
         {
-            var name = title.Length > 0 ? title : ChannelDefinition.ChannelName;
+            var name = ChannelDefinition.NameOf(broadcast);
             broadcast.Announcement = (request.Language ?? string.Empty).StartsWith("de", StringComparison.OrdinalIgnoreCase)
                 ? name + " ist jetzt live unter Live-TV."
                 : name + " is live now under Live TV.";
@@ -169,8 +179,8 @@ public class LiveCamController : ControllerBase
             return Forbid();
         }
 
-        var broadcast = _manager.Current;
-        if (broadcast is null || broadcast.Id != id)
+        var broadcast = _manager.Find(id);
+        if (broadcast is null)
         {
             return NotFound(new ErrorResponse("ended"));
         }
@@ -205,8 +215,8 @@ public class LiveCamController : ControllerBase
             return Forbid();
         }
 
-        var broadcast = _manager.Current;
-        if (broadcast is not null && broadcast.Id == id)
+        var broadcast = _manager.Find(id);
+        if (broadcast is not null)
         {
             if (broadcast.OwnerId != userId && !isAdmin)
             {

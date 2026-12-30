@@ -26,7 +26,8 @@ that ships with Jellyfin. The interface is available in English and German.
 * Jellyfin **12.4** or later 12.x.
 * **HTTPS** (or `localhost`) for the broadcaster. Browsers do not give web pages the camera over plain
   `http://192.168.x.x:8096`. Use a reverse proxy with a certificate, or broadcast from a browser on the
-  server itself via `http://localhost:8096`. Viewers are not affected.
+  server itself via `http://localhost:8096`. Viewers are not affected. See [Broadcasting over http](#broadcasting-over-http)
+  if you want to use the plain address anyway. OBS can send over `http` without any of this.
 * A current Chrome, Edge, Firefox or Safari for broadcasting. Chrome and Firefox are tested.
 * Administrator account for broadcasting (see [Settings](#settings)).
 
@@ -46,7 +47,7 @@ Docker example:
 
 ```bash
 mkdir -p /path/to/config/plugins/LiveCam
-unzip LiveCam_0.5.0.0.zip -d /path/to/config/plugins/LiveCam
+unzip LiveCam_0.6.0.0.zip -d /path/to/config/plugins/LiveCam
 docker restart jellyfin
 ```
 
@@ -154,9 +155,24 @@ server power.
 *Dashboard → Plugins → LiveCam → Settings*: channel name, channel image, maximum resolution and frame rate, video encoder, idle timeout
 (default 30 s) and additional users who may broadcast. The server enforces the permission.
 
+## Broadcasting over http
+
+The browser decides which pages may use camera, microphone and screen. LiveCam cannot switch that off, but you
+can tell the broadcaster's browser to make an exception. Only do this in a network you trust: without HTTPS,
+sign-in data and video travel unencrypted.
+
+* **Firefox:** open `about:config` and set `media.devices.insecure.enabled` and
+  `media.getusermedia.insecure.enabled` to `true`. This applies to all `http` pages.
+* **Chrome / Edge:** open `chrome://flags/#unsafely-treat-insecure-origin-as-secure` (in Edge `edge://flags/…`),
+  enter the address, for example `http://192.168.1.10:8096`, enable it and restart the browser.
+
+The Firefox way is tested with the camera; the Chrome way and screen sharing over `http` are not.
+
 ## Behaviour and limits
 
-* One broadcast at a time.
+* Several people can broadcast at once (3 by default, up to 6, see the settings). Each broadcast is a Live TV
+  channel of its own, named after its title, or "LiveCam", "LiveCam 2" and so on. Every broadcast costs server
+  power. Administrators can end any broadcast, others only their own.
 * Delay from camera to viewer is about 5–7 seconds in Jellyfin Web. Other apps buffer differently.
   After a network interruption of the broadcaster, viewers stay behind by roughly its length.
 * A short network loss is bridged automatically. After 30 s without data, or when more than 45 s of video

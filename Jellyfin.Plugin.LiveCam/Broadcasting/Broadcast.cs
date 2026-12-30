@@ -67,6 +67,12 @@ public sealed class Broadcast : IAsyncDisposable
     /// <summary>Gets the random id, known only to the broadcaster.</summary>
     public string Id { get; }
 
+    /// <summary>Gets or sets which of the channels this broadcast uses, counted from 1.</summary>
+    public int Slot { get; set; } = 1;
+
+    /// <summary>Gets or sets a value indicating whether the broadcast is being removed. Its channel stays taken until then.</summary>
+    public bool Stopping { get; set; }
+
     /// <summary>Gets the broadcasting user.</summary>
     public Guid OwnerId { get; }
 

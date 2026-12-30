@@ -45,7 +45,7 @@ async function run(quality, fps, encoder, bitrate = '') {
     } catch (error) {
         console.log(`FAIL ${quality}p${fps} ${encoder}: ${error.message.split('\n')[0]}`);
         const status = await (await lib.call('/LiveCam/Status', await lib.token())).json();
-        if (status.BroadcastId) await lib.call(`/LiveCam/Broadcasts/${status.BroadcastId}`, await lib.token(), { method: 'DELETE' });
+        for (const b of status.Broadcasts) await lib.call(`/LiveCam/Broadcasts/${b.Id}`, await lib.token(), { method: 'DELETE' });
         return false;
     } finally {
         await browser.close();

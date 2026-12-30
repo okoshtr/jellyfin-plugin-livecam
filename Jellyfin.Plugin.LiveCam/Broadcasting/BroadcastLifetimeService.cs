@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Jellyfin.Plugin.LiveCam.LiveTv;
@@ -33,11 +34,7 @@ public class BroadcastLifetimeService : BackgroundService
     public override async Task StopAsync(CancellationToken cancellationToken)
     {
         await base.StopAsync(cancellationToken).ConfigureAwait(false);
-        var broadcast = _manager.Current;
-        if (broadcast is not null)
-        {
-            await _manager.StopAsync(broadcast, "server shutdown").ConfigureAwait(false);
-        }
+        await Task.WhenAll(_manager.Broadcasts.Select(b => _manager.StopAsync(b, "server shutdown"))).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -51,10 +48,13 @@ public class BroadcastLifetimeService : BackgroundService
             {
                 if (!cleaned)
                 {
-                    // A channel left behind by a crash. The library may not be ready on the first tries.
-                    if (_manager.Current is null)
+                    // Channels left behind by a crash. The library may not be ready on the first tries.
+                    for (var slot = 1; slot <= BroadcastManager.MaxSlots; slot++)
                     {
-                        await _publisher.RemoveAsync().ConfigureAwait(false);
+                        if (_manager.Broadcasts.All(b => b.Slot != slot))
+                        {
+                            await _publisher.RemoveAsync(slot).ConfigureAwait(false);
+                        }
                     }
 
                     cleaned = true;

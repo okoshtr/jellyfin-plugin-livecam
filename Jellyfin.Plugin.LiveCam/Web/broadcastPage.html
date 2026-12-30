@@ -14,6 +14,7 @@
         #liveCamPage .lc-go { width: 100%; font-size: 1.3em; padding: .9em; margin: 1em 0; justify-content: center; }
         #liveCamPage .lc-go.lc-stop { background: #c62828; color: #fff; }
         #liveCamPage .lc-go:disabled { opacity: .5; }
+        #liveCamPage .lc-other { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6em; margin-top: .6em; }
         #liveCamPage [hidden] { display: none !important; }
     </style>
     <div data-role="content">
@@ -43,9 +44,9 @@
                     <button is="emby-button" type="button" class="raised button-submit block lc-go" data-id="enable" data-t="enableCamera"></button>
                     <button is="emby-button" type="button" class="raised button-submit block lc-go" data-id="go" data-t="goLive" hidden></button>
                     <button is="emby-button" type="button" class="raised block lc-go lc-stop" data-id="stop" data-t="stop" hidden></button>
-                    <div class="lc-note lc-warn" data-id="other" hidden>
-                        <span data-t="otherBroadcast"></span>
-                        <div><button is="emby-button" type="button" class="raised" data-id="stopOther" data-t="stopOther" hidden></button></div>
+                    <div class="lc-note" data-id="other" hidden>
+                        <span data-id="otherText"></span>
+                        <div data-id="otherList"></div>
                     </div>
 
                     <div class="inputContainer">

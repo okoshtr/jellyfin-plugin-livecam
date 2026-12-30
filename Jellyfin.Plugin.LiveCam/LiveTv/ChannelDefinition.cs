@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.IO;
 using Jellyfin.Plugin.LiveCam.Broadcasting;
 using MediaBrowser.Controller.LiveTv;
@@ -7,12 +8,11 @@ using MediaBrowser.Model.LiveTv;
 namespace Jellyfin.Plugin.LiveCam.LiveTv;
 
 /// <summary>
-/// The single description of the channel, used both for direct publishing and by guide refreshes.
+/// The description of the channels, used both for direct publishing and by guide refreshes.
 /// </summary>
 internal static class ChannelDefinition
 {
     public const string ServiceName = "LiveCam";
-    public const string ChannelId = "livecam";
 
     public static string ChannelName
     {
@@ -23,10 +23,18 @@ internal static class ChannelDefinition
         }
     }
 
-    public static ChannelInfo CreateChannel() => new()
+    // The first channel keeps the id it had when there was only one.
+    public static string ChannelId(int slot) => slot == 1 ? "livecam" : "livecam" + slot.ToString(CultureInfo.InvariantCulture);
+
+    public static string NameOf(int slot) => slot == 1 ? ChannelName : ChannelName + " " + slot.ToString(CultureInfo.InvariantCulture);
+
+    // Viewers pick a channel by what it shows.
+    public static string NameOf(Broadcast broadcast) => broadcast.Title.Length == 0 ? NameOf(broadcast.Slot) : broadcast.Title;
+
+    public static ChannelInfo CreateChannel(Broadcast broadcast) => new()
     {
-        Id = ChannelId,
-        Name = ChannelName,
+        Id = ChannelId(broadcast.Slot),
+        Name = NameOf(broadcast),
         ChannelType = ChannelType.TV,
         ImagePath = EnsureImage(),
         HasImage = true,
@@ -35,9 +43,9 @@ internal static class ChannelDefinition
 
     public static ProgramInfo CreateProgram(Broadcast broadcast) => new()
     {
-        Id = "livecam_" + broadcast.StartedUtc.Ticks,
-        ChannelId = ChannelId,
-        Name = broadcast.Title.Length == 0 ? ChannelName : broadcast.Title,
+        Id = "livecam_" + broadcast.Id,
+        ChannelId = ChannelId(broadcast.Slot),
+        Name = NameOf(broadcast),
         StartDate = broadcast.StartedUtc,
         EndDate = broadcast.StartedUtc.AddHours(12),
         IsLive = true,

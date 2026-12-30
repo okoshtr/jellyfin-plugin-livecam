@@ -81,7 +81,7 @@ async function visibilityOfBroadcastTab() {
         if (latency === null || latency > 20) problems++;
     }
     const status = await (await lib.call('/LiveCam/Status', await lib.token())).json();
-    assert(status.Live, 'still broadcasting');
+    assert(status.Broadcasts.length === 1, 'still broadcasting');
     console.log('broadcaster tab at the end is', await visibilityOfBroadcastTab());
     attached = await chromium.connectOverCDP(CDP);
     const tab = attached.contexts()[0].pages().find(p => p.url().includes('LiveCam'));

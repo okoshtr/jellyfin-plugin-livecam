@@ -18,7 +18,7 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.LiveCam.LiveTv;
 
 /// <summary>
-/// Writes only the LiveCam channel and programme into the library. A full guide refresh would
+/// Writes only the LiveCam channels and programmes into the library. A full guide refresh would
 /// refresh every other Live TV source as well, which is slow on large setups.
 /// </summary>
 public class ChannelPublisher : IChannelPublisher
@@ -45,8 +45,8 @@ public class ChannelPublisher : IChannelPublisher
         _logger = logger;
     }
 
-    private Guid InternalChannelId => _libraryManager.GetNewItemId(
-        (ChannelDefinition.ServiceName + ChannelDefinition.ChannelId + InternalVersionNumber).ToLowerInvariant(),
+    private Guid InternalChannelId(int slot) => _libraryManager.GetNewItemId(
+        (ChannelDefinition.ServiceName + ChannelDefinition.ChannelId(slot) + InternalVersionNumber).ToLowerInvariant(),
         typeof(LiveTvChannel));
 
     /// <inheritdoc />
@@ -58,13 +58,13 @@ public class ChannelPublisher : IChannelPublisher
         var programId = _libraryManager.GetNewItemId(
             (ProgramServiceName + info.Id + InternalVersionNumber).ToLowerInvariant(),
             typeof(LiveTvProgram));
-        var channelId = InternalChannelId;
+        var channelId = InternalChannelId(broadcast.Slot);
 
         var channel = _libraryManager.GetItemById(channelId) as LiveTvChannel;
         if (channel is null)
         {
             var folder = _services.GetRequiredService<ILiveTvManager>().GetInternalLiveTvFolder(CancellationToken.None);
-            var channelInfo = ChannelDefinition.CreateChannel();
+            var channelInfo = ChannelDefinition.CreateChannel(broadcast);
             channel = new LiveTvChannel
             {
                 Id = channelId,
@@ -138,12 +138,12 @@ public class ChannelPublisher : IChannelPublisher
     }
 
     /// <inheritdoc />
-    public int CountViewers() => Viewers(InternalChannelId).Length;
+    public int CountViewers(int slot) => Viewers(InternalChannelId(slot)).Length;
 
     /// <inheritdoc />
-    public async Task RemoveAsync()
+    public async Task RemoveAsync(int slot)
     {
-        var channelId = InternalChannelId;
+        var channelId = InternalChannelId(slot);
 
         // Removing an item that is being played leaves players hanging and makes their
         // progress reports fail, so stop them first and give them a moment to react.

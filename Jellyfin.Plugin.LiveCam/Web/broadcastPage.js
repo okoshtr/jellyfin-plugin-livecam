@@ -35,8 +35,9 @@ const STRINGS = {
         obsHint: 'The OBS virtual camera carries no sound. Select a microphone or a virtual audio cable (for example VB-CABLE) as microphone.',
         micFailed: 'The microphone could not be opened ({0}), so there is no sound. Allow the microphone for this site in the browser and check the privacy settings of the operating system.',
         silentHint: 'No sound is arriving from the selected microphone.',
-        otherBroadcast: 'A broadcast is already running. Only one is possible at a time.',
-        stopOther: 'End that broadcast',
+        channelsFull: 'All channels are in use. You can go live when one of these ends:',
+        othersLive: 'Also live right now:',
+        stopOther: 'End',
         connecting: 'Connecting…',
         connected: 'Connected',
         reconnecting: 'Connection lost, retrying…',
@@ -45,17 +46,17 @@ const STRINGS = {
         duration: 'Duration: {0}',
         viewers: 'Viewers: {0}',
         liveBadge: 'LIVE – back to LiveCam',
-        insecureTitle: 'The camera is not available over this address.',
-        insecureText: 'Browsers allow camera access only over HTTPS or on localhost. Open Jellyfin through an https:// address (for example via a reverse proxy), or open it on the server itself as http://localhost:8096.',
+        insecureTitle: 'The browser does not allow camera access over this address.',
+        insecureText: 'Browsers allow camera access only over HTTPS or on localhost. Open Jellyfin through an https:// address (for example via a reverse proxy), or open it on the server itself as http://localhost:8096. Browsers can also be told to allow it for this address, see the README.',
         unsupported: 'This browser cannot record video. Use a current Chrome, Edge, Firefox or Safari.',
         forbidden: 'You are not allowed to broadcast.',
         errDenied: 'Access to camera or microphone was denied. Allow it in the browser’s site settings and try again.',
         errNotFound: 'No camera was found.',
         errInUse: 'The camera could not be opened. Is another program using it?',
         errDevice: 'The camera could not be opened: {0}',
-        errBusy: 'Someone else is already broadcasting.',
+        errBusy: 'All channels are in use.',
         errStart: 'The broadcast could not be started.',
-        errEnded: 'The server ended the broadcast (connection lost for too long or server restarted). You can go live again.',
+        errEnded: 'The server ended the broadcast (ended by an administrator, connection lost for too long or server restarted). You can go live again.',
         errBacklog: 'The connection or the server is too slow, or the connection was down for too long. Try a lower resolution or frame rate, or a graphics card encoder.',
         errCamera: 'The camera stopped delivering video. The broadcast was ended.',
         errRecorder: 'Recording failed. The broadcast was ended.',
@@ -94,8 +95,9 @@ const STRINGS = {
         obsHint: 'Die virtuelle Kamera von OBS überträgt keinen Ton. Wähle als Mikrofon ein Mikrofon oder ein virtuelles Audiokabel (z. B. VB-CABLE).',
         micFailed: 'Das Mikrofon ließ sich nicht öffnen ({0}), deshalb gibt es keinen Ton. Erlaube das Mikrofon für diese Seite im Browser und prüfe die Datenschutzeinstellungen des Betriebssystems.',
         silentHint: 'Vom gewählten Mikrofon kommt kein Ton an.',
-        otherBroadcast: 'Es läuft bereits eine Sendung. Gleichzeitig ist nur eine möglich.',
-        stopOther: 'Diese Sendung beenden',
+        channelsFull: 'Alle Sender sind belegt. Du kannst live gehen, sobald eine dieser Sendungen endet:',
+        othersLive: 'Gerade ebenfalls live:',
+        stopOther: 'Beenden',
         connecting: 'Verbinde…',
         connected: 'Verbunden',
         reconnecting: 'Verbindung unterbrochen, neuer Versuch…',
@@ -112,9 +114,9 @@ const STRINGS = {
         errNotFound: 'Es wurde keine Kamera gefunden.',
         errInUse: 'Die Kamera ließ sich nicht öffnen. Benutzt sie gerade ein anderes Programm?',
         errDevice: 'Die Kamera ließ sich nicht öffnen: {0}',
-        errBusy: 'Es sendet bereits jemand anderes.',
+        errBusy: 'Alle Sender sind belegt.',
         errStart: 'Die Sendung konnte nicht gestartet werden.',
-        errEnded: 'Der Server hat die Sendung beendet (Verbindung zu lange unterbrochen oder Server neu gestartet). Du kannst erneut live gehen.',
+        errEnded: 'Der Server hat die Sendung beendet (von einem Administrator beendet, Verbindung zu lange unterbrochen oder Server neu gestartet). Du kannst erneut live gehen.',
         errBacklog: 'Verbindung oder Server sind zu langsam, oder die Verbindung war zu lange weg. Versuche eine niedrigere Auflösung oder Bildrate oder einen Grafikkarten-Encoder.',
         errCamera: 'Die Kamera liefert kein Bild mehr. Die Sendung wurde beendet.',
         errRecorder: 'Die Aufnahme ist fehlgeschlagen. Die Sendung wurde beendet.',
@@ -212,7 +214,7 @@ function render() {
     if (!state.view) return;
 
     const live = state.phase === 'live' || state.phase === 'starting';
-    const otherRunning = !live && state.remote?.live;
+    const full = !live && !!state.remote?.full;
     $('message').textContent = state.message;
     $('message').hidden = !state.message;
     $('placeholder').hidden = !!state.stream;
@@ -222,10 +224,9 @@ function render() {
     $('cameraBox').hidden = sharesScreen();
     $('screenHint').hidden = !sharesScreen();
     $('go').hidden = !(state.phase === 'preview' || state.phase === 'starting');
-    $('go').disabled = state.phase === 'starting' || otherRunning;
+    $('go').disabled = state.phase === 'starting' || full;
     $('stop').hidden = state.phase !== 'live';
-    $('other').hidden = !otherRunning;
-    $('stopOther').hidden = !state.remote?.canStop;
+    renderOthers(full);
     $('status').hidden = state.phase !== 'live';
     $('privacy').textContent = t(state.recordingAllowed ? 'privacyRecording' : 'privacy');
     $('recording').hidden = !state.recording;
@@ -254,6 +255,36 @@ function render() {
         $('viewers').textContent = t('viewers', state.viewers);
         $('format').textContent = state.output;
     }
+}
+
+// The broadcasts of others, with a button for those the user may end.
+function renderOthers(full) {
+    const others = (state.remote?.broadcasts || []).filter(b => !b.id || b.id !== state.broadcastId);
+    $('other').hidden = !others.length;
+    $('other').classList.toggle('lc-warn', full);
+    $('otherText').textContent = t(full ? 'channelsFull' : 'othersLive');
+
+    // Rebuilt only on changes, so that a button does not vanish under the pointer.
+    const key = JSON.stringify(others.map(b => [b.id, b.channel, b.canStop]));
+    if ($('otherList').dataset.key === key) return;
+    $('otherList').dataset.key = key;
+    $('otherList').replaceChildren(...others.map(other => {
+        const row = document.createElement('div');
+        row.className = 'lc-other';
+        const name = document.createElement('span');
+        name.textContent = other.channel;
+        row.append(name);
+        if (other.canStop) {
+            const button = Object.assign(document.createElement('button'), { type: 'button', className: 'raised emby-button', textContent: t('stopOther') });
+            button.addEventListener('click', async () => {
+                await api(`LiveCam/Broadcasts/${other.id}`, { method: 'DELETE' });
+                await pollStatus();
+            });
+            row.append(button);
+        }
+
+        return row;
+    }));
 }
 
 // A visible reminder on every Jellyfin page while the camera is live.
@@ -654,7 +685,7 @@ async function end(message = '') {
 
 async function pollStatus() {
     try {
-        const response = await api('LiveCam/Status', { signal: AbortSignal.timeout(8000) });
+        const response = await api(`LiveCam/Status${state.broadcastId ? `?id=${state.broadcastId}` : ''}`, { signal: AbortSignal.timeout(8000) });
         if (response.status === 403) {
             if (state.view) {
                 $('blocked').textContent = t('forbidden');
@@ -666,9 +697,8 @@ async function pollStatus() {
         if (!response.ok) return;
         const status = await response.json();
         state.remote = {
-            live: status.Live && status.BroadcastId !== state.broadcastId,
-            canStop: status.CanStop,
-            id: status.BroadcastId,
+            full: status.Full,
+            broadcasts: status.Broadcasts.map(b => ({ id: b.Id, channel: b.Channel, canStop: b.CanStop })),
             maxQuality: status.MaxQuality,
             maxFps: status.MaxFps
         };
@@ -740,7 +770,8 @@ export default function (view) {
             }
         });
         $('settings').hidden = !!view.closest('#lc-root');
-        const insecure = !window.isSecureContext || !navigator.mediaDevices;
+        // The browser decides where a page may use the camera; its settings can allow it for http addresses too.
+        const insecure = !navigator.mediaDevices?.getUserMedia;
         const unsupported = !insecure && !window.MediaRecorder;
         if (insecure || unsupported) {
             $('blocked').textContent = insecure ? `${t('insecureTitle')} ${t('insecureText')}` : t('unsupported');
@@ -786,12 +817,6 @@ export default function (view) {
     on('enable', 'click', enableCamera);
     on('go', 'click', goLive);
     on('stop', 'click', () => end());
-    on('stopOther', 'click', async () => {
-        if (state.remote?.id) {
-            await api(`LiveCam/Broadcasts/${state.remote.id}`, { method: 'DELETE' });
-            await pollStatus();
-        }
-    });
     for (const id of ['camera', 'microphone', 'quality', 'fps', 'noise', 'echo']) {
         on(id, 'change', () => {
             saveSettings(id);

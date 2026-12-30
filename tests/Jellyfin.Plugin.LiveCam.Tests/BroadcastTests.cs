@@ -30,22 +30,28 @@ public class BroadcastTests
     }
 
     [Fact]
-    public async Task OnlyOneBroadcastAtATimeAndStopFreesTheSlot()
+    public async Task LimitsBroadcastsAndReusesFreedChannels()
     {
         var factory = new FakeFactory();
         var publisher = new FakePublisher();
         await using var manager = new BroadcastManager(factory, publisher, NullLogger<BroadcastManager>.Instance);
 
-        var first = await manager.StartAsync(Guid.NewGuid(), "one", _settings);
+        var first = await manager.StartAsync(Guid.NewGuid(), "one", _settings, 2);
+        var second = await manager.StartAsync(Guid.NewGuid(), "two", _settings, 2);
         Assert.NotNull(first);
-        Assert.Null(await manager.StartAsync(Guid.NewGuid(), "two", _settings));
+        Assert.NotNull(second);
+        Assert.Equal(new[] { 1, 2 }, new[] { first.Slot, second.Slot });
+        Assert.Null(await manager.StartAsync(Guid.NewGuid(), "three", _settings, 2));
 
         await manager.StopAsync(first, "test");
 
         Assert.True(factory.Encoders[0].Disposed);
-        Assert.Equal(1, publisher.Removed);
+        Assert.False(factory.Encoders[1].Disposed);
+        Assert.Equal(new[] { 1 }, publisher.Removed);
         Assert.Equal(ChunkResult.Ended, await first.SubmitAsync(0, new byte[] { 0 }));
-        Assert.NotNull(await manager.StartAsync(Guid.NewGuid(), "three", _settings));
+        Assert.Equal(ChunkResult.Accepted, await second.SubmitAsync(0, new byte[] { 0 }));
+        Assert.Null(manager.Find(first.Id));
+        Assert.Equal(1, (await manager.StartAsync(Guid.NewGuid(), "three", _settings, 2))?.Slot);
     }
 
     [Fact]
@@ -54,17 +60,18 @@ public class BroadcastTests
         var factory = new FakeFactory();
         await using var manager = new BroadcastManager(factory, new FakePublisher(), NullLogger<BroadcastManager>.Instance);
 
-        await manager.StartAsync(Guid.NewGuid(), "silent", _settings);
+        await manager.StartAsync(Guid.NewGuid(), "silent", _settings, 3);
         await manager.CheckAsync(TimeSpan.FromMinutes(1));
-        Assert.NotNull(manager.Current);
+        Assert.Single(manager.Broadcasts);
         await Task.Delay(20);
         await manager.CheckAsync(TimeSpan.FromMilliseconds(1));
-        Assert.Null(manager.Current);
+        Assert.Empty(manager.Broadcasts);
 
-        await manager.StartAsync(Guid.NewGuid(), "dead", _settings);
+        await manager.StartAsync(Guid.NewGuid(), "dead", _settings, 3);
+        await manager.StartAsync(Guid.NewGuid(), "alive", _settings, 3);
         factory.Encoders[1].HasExited = true;
         await manager.CheckAsync(TimeSpan.FromMinutes(1));
-        Assert.Null(manager.Current);
+        Assert.Equal("alive", Assert.Single(manager.Broadcasts).Title);
     }
 
     private sealed class FakeFactory : IEncoderFactory
@@ -103,17 +110,17 @@ public class BroadcastTests
 
     private sealed class FakePublisher : IChannelPublisher
     {
-        public int Removed { get; private set; }
+        public List<int> Removed { get; } = [];
 
         public Task PublishAsync(Broadcast broadcast) => Task.CompletedTask;
 
         public Task AnnounceAsync(string text, Guid senderId) => Task.CompletedTask;
 
-        public int CountViewers() => 0;
+        public int CountViewers(int slot) => 0;
 
-        public Task RemoveAsync()
+        public Task RemoveAsync(int slot)
         {
-            Removed++;
+            Removed.Add(slot);
             return Task.CompletedTask;
         }
     }

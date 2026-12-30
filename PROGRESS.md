@@ -66,3 +66,11 @@ Work goes straight to `main` (owner's instruction for this new repository). No r
 * Direct input from OBS (`/LiveCam/Obs`, off by default, secret key as basic auth). Tested with OBS 30 on Linux:
   start, stop in OBS, admin stop, viewer picture, second sender, wrong key, HEVC rejected, key not in logs.
   Not tested: OBS on Windows, hardware encoders in OBS, behind a reverse proxy, recording of an OBS broadcast.
+
+## 0.6.0
+
+* Several broadcasts at once (default 3, max 6), one channel each, named after the title; recordings per channel.
+  Tested: two browser senders, viewer picture on both, viewer counts, two recordings, full house, admin stop.
+* The page no longer requires a secure context if the browser hands out the camera anyway (Firefox prefs, tested).
+* 37 unit tests, tests.js, features.js and the OBS error cases PASS. Not tested: several 1440p/4K broadcasts at once
+  (server load), OBS and browser senders at the same time.

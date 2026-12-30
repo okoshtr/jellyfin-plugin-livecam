@@ -21,6 +21,8 @@ const STRINGS = {
         obsUrl: 'Address for OBS (contains the secret key)',
         obsSteps: 'In OBS: Settings → Output → Output Mode “Advanced” → tab “Recording”.\nType: Custom Output (FFmpeg)\nFFmpeg Output Type: Output to URL\nFile path or URL: the address above\nContainer Format: mpegts\nMuxer Settings: method=POST chunked_post=1 auth_type=basic\nVideo Encoder: an H.264 encoder (libx264, h264_qsv, h264_nvenc or h264_amf)\nKeyframe interval: twice the frame rate (60 at 30 fps)\nAudio Encoder: aac\n“Start Recording” starts the broadcast, “Stop Recording” ends it.',
         obsNewKey: 'New key (the old address stops working)',
+        maxBroadcasts: 'Broadcasts at the same time',
+        maxBroadcastsHint: 'Each gets its own Live TV channel. Every broadcast costs server power and the viewers’ bandwidth.',
         encoder: 'Video encoder',
         encoderAuto: 'Automatic (graphics card if possible)',
         encoderHint: 'Automatic tries NVIDIA, Intel and AMD in this order. If a graphics card does not work, the CPU is used; the broadcast page shows which one is active.',
@@ -49,6 +51,8 @@ const STRINGS = {
         obsUrl: 'Adresse für OBS (enthält den geheimen Schlüssel)',
         obsSteps: 'In OBS: Einstellungen → Ausgabe → Ausgabemodus „Erweitert“ → Reiter „Aufnahme“.\nTyp: Benutzerdefinierte Ausgabe (FFmpeg)\nFFmpeg-Ausgabetyp: Ausgabe an URL\nDateipfad oder URL: die Adresse oben\nContainerformat: mpegts\nMuxer-Einstellungen: method=POST chunked_post=1 auth_type=basic\nVideo-Encoder: ein H.264-Encoder (libx264, h264_qsv, h264_nvenc oder h264_amf)\nKeyframe-Intervall: doppelte Bildrate (60 bei 30 FPS)\nAudio-Encoder: aac\n„Aufnahme starten“ beginnt die Sendung, „Aufnahme beenden“ beendet sie.',
         obsNewKey: 'Neuer Schlüssel (die alte Adresse gilt dann nicht mehr)',
+        maxBroadcasts: 'Gleichzeitige Sendungen',
+        maxBroadcastsHint: 'Jede bekommt einen eigenen Sender unter Live-TV. Jede Sendung kostet Rechenleistung auf dem Server und Bandbreite.',
         encoder: 'Video-Encoder',
         encoderAuto: 'Automatisch (Grafikkarte, falls möglich)',
         encoderHint: 'Automatisch probiert NVIDIA, Intel und AMD in dieser Reihenfolge. Funktioniert keine Grafikkarte, wird die CPU benutzt; die Sendeseite zeigt, was aktiv ist.',
@@ -108,6 +112,7 @@ export default function (view) {
         $('channelName').value = config.ChannelName;
         $('maxHeight').value = config.MaxResolution;
         $('maxFps').value = config.MaxFps;
+        $('maxBroadcasts').value = config.MaxBroadcasts;
         $('allowRecording').checked = config.AllowRecording;
         $('appLink').href = $('appLink').textContent = new URL(ApiClient.getUrl('LiveCam/App'), location.href).href;
         $('encoder').value = config.EncoderMode || (config.VideoEncoder !== 'software' && config.VideoEncoder) || 'auto';
@@ -164,6 +169,7 @@ export default function (view) {
         config.ChannelImage = image;
         config.MaxResolution = Number($('maxHeight').value);
         config.MaxFps = Number($('maxFps').value);
+        config.MaxBroadcasts = Number($('maxBroadcasts').value);
         config.AllowRecording = $('allowRecording').checked;
         config.EncoderMode = $('encoder').value;
         config.AllowObs = $('obs').checked;

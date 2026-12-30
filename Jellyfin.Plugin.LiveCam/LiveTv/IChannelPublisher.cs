@@ -5,7 +5,7 @@ using Jellyfin.Plugin.LiveCam.Broadcasting;
 namespace Jellyfin.Plugin.LiveCam.LiveTv;
 
 /// <summary>
-/// Makes the Live TV channel appear and disappear.
+/// Makes the Live TV channels appear and disappear.
 /// </summary>
 public interface IChannelPublisher
 {
@@ -25,14 +25,16 @@ public interface IChannelPublisher
     Task AnnounceAsync(string text, Guid senderId);
 
     /// <summary>
-    /// Counts the sessions that are playing the channel.
+    /// Counts the sessions that are playing a channel.
     /// </summary>
+    /// <param name="slot">The channel.</param>
     /// <returns>The number of viewers.</returns>
-    int CountViewers();
+    int CountViewers(int slot);
 
     /// <summary>
-    /// Stops playback for all viewers, then removes the channel and its programme.
+    /// Stops playback for all viewers of a channel, then removes it and its programme.
     /// </summary>
+    /// <param name="slot">The channel.</param>
     /// <returns>A task.</returns>
-    Task RemoveAsync();
+    Task RemoveAsync(int slot);
 }

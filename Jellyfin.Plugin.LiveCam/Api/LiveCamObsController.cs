@@ -62,7 +62,8 @@ public class LiveCamObsController : ControllerBase
         var broadcast = await _manager.StartAsync(
             Guid.Empty,
             string.Empty,
-            new EncoderSettings("mpegts", true, 1920, 1080, AssumedBitrate, 30, VideoEncoders.Copy)).ConfigureAwait(false);
+            new EncoderSettings("mpegts", true, 1920, 1080, AssumedBitrate, 30, VideoEncoders.Copy),
+            config.MaxBroadcasts).ConfigureAwait(false);
         if (broadcast is null)
         {
             return Conflict(new ErrorResponse("busy"));

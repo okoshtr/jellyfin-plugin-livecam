@@ -29,6 +29,11 @@ public class PluginConfiguration : BasePluginConfiguration
     public int MaxFps { get; set; } = 120;
 
     /// <summary>
+    /// Gets or sets how many broadcasts may run at the same time (1 to 6), each on its own channel.
+    /// </summary>
+    public int MaxBroadcasts { get; set; } = 3;
+
+    /// <summary>
     /// Gets or sets a value indicating whether users with Live TV recording rights may record a broadcast.
     /// </summary>
     public bool AllowRecording { get; set; }

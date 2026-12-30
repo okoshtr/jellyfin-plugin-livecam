@@ -15,7 +15,7 @@ using MediaBrowser.Model.MediaInfo;
 namespace Jellyfin.Plugin.LiveCam.LiveTv;
 
 /// <summary>
-/// The Live TV service offering the single LiveCam channel while a broadcast is running.
+/// The Live TV service offering one channel per running broadcast.
 /// </summary>
 public class LiveCamTvService : ILiveTvService, ISupportsDirectStreamProvider, ISupportsNewTimerIds
 {
@@ -36,7 +36,7 @@ public class LiveCamTvService : ILiveTvService, ISupportsDirectStreamProvider, I
         _recordings = recordings;
     }
 
-    private Broadcast? Live => _manager.Current is { } b && b.Buffer.HasKeyFrame ? b : null;
+    private IEnumerable<Broadcast> Live => _manager.Broadcasts.Where(b => b.Buffer.HasKeyFrame);
 
     /// <inheritdoc />
     public string Name => ChannelDefinition.ServiceName;
@@ -46,28 +46,23 @@ public class LiveCamTvService : ILiveTvService, ISupportsDirectStreamProvider, I
 
     /// <inheritdoc />
     public Task<IEnumerable<ChannelInfo>> GetChannelsAsync(CancellationToken cancellationToken)
-        => Task.FromResult<IEnumerable<ChannelInfo>>(Live is null ? [] : [ChannelDefinition.CreateChannel()]);
+        => Task.FromResult<IEnumerable<ChannelInfo>>(Live.Select(ChannelDefinition.CreateChannel).ToList());
 
     /// <inheritdoc />
     public Task<IEnumerable<ProgramInfo>> GetProgramsAsync(string channelId, DateTime startDateUtc, DateTime endDateUtc, CancellationToken cancellationToken)
-    {
-        var broadcast = Live;
-        return Task.FromResult<IEnumerable<ProgramInfo>>(broadcast is null ? [] : [ChannelDefinition.CreateProgram(broadcast)]);
-    }
+        => Task.FromResult<IEnumerable<ProgramInfo>>(
+            Live.Where(b => ChannelDefinition.ChannelId(b.Slot) == channelId).Select(ChannelDefinition.CreateProgram).ToList());
 
     /// <inheritdoc />
     public Task<List<MediaSourceInfo>> GetChannelStreamMediaSources(string channelId, CancellationToken cancellationToken)
-    {
-        var broadcast = Live ?? throw new FileNotFoundException("LiveCam is not broadcasting.");
-        return Task.FromResult(new List<MediaSourceInfo> { CreateMediaSource(broadcast) });
-    }
+        => Task.FromResult(new List<MediaSourceInfo> { CreateMediaSource(On(channelId)) });
 
     /// <inheritdoc />
     public Task<ILiveStream> GetChannelStreamWithDirectStreamProvider(string channelId, string streamId, List<ILiveStream> currentLiveStreams, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(currentLiveStreams);
 
-        var broadcast = Live ?? throw new FileNotFoundException("LiveCam is not broadcasting.");
+        var broadcast = On(channelId);
         var sourceId = SourceId(broadcast);
         var existing = currentLiveStreams.OfType<LiveCamLiveStream>()
             .FirstOrDefault(s => s.EnableStreamSharing && s.OriginalStreamId == sourceId);
@@ -105,7 +100,12 @@ public class LiveCamTvService : ILiveTvService, ISupportsDirectStreamProvider, I
     /// <inheritdoc />
     public Task<string> CreateTimer(TimerInfo info, CancellationToken cancellationToken)
     {
-        var broadcast = Live ?? throw new FileNotFoundException("LiveCam is not broadcasting.");
+        ArgumentNullException.ThrowIfNull(info);
+
+        // Jellyfin passes the channel either by its own id or through the programme.
+        var broadcast = Live.FirstOrDefault(b => ChannelDefinition.ChannelId(b.Slot) == info.ChannelId)
+            ?? Live.FirstOrDefault(b => ChannelDefinition.CreateProgram(b).Id == info.ProgramId)
+            ?? throw new FileNotFoundException("LiveCam is not broadcasting on this channel.");
         return Task.FromResult(_recordings.Start(info, broadcast));
     }
 
@@ -139,12 +139,16 @@ public class LiveCamTvService : ILiveTvService, ISupportsDirectStreamProvider, I
     public Task CancelSeriesTimerAsync(string timerId, CancellationToken cancellationToken) => Task.CompletedTask;
 
     // Unique per broadcast: Jellyfin caches probe results under this id.
-    private static string SourceId(Broadcast broadcast) => "livecam" + broadcast.StartedUtc.Ticks;
+    private static string SourceId(Broadcast broadcast) => "livecam" + broadcast.Id;
+
+    private Broadcast On(string channelId)
+        => Live.FirstOrDefault(b => ChannelDefinition.ChannelId(b.Slot) == channelId)
+            ?? throw new FileNotFoundException("LiveCam is not broadcasting on this channel.");
 
     private static MediaSourceInfo CreateMediaSource(Broadcast broadcast) => new()
     {
         Id = SourceId(broadcast),
-        Name = ChannelDefinition.ChannelName,
+        Name = ChannelDefinition.NameOf(broadcast),
         Protocol = MediaProtocol.Http,
         Container = "ts",
         RequiresOpening = true,
